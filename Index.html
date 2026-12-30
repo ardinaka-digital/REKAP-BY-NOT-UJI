@@ -485,6 +485,22 @@
       "JULI CRISTIE": ""
     };
 
+    // Default Rekening Tujuan Pelimpahan Notaris
+    const DEFAULT_NOTARIS_REKENING = {
+      "DEVI ANANJI": { noRek: "1993000279", atasNama: "DEVI ANANJI" },
+      "DWIE PONNY S": { noRek: "1991191913", atasNama: "DWIE PONNY S" },
+      "JULI CRISTIE": { noRek: "", atasNama: "JULI CRISTIE" }
+    };
+
+    function getDefaultRekeningNotaris(namaNotaris) {
+      let key = (namaNotaris || "").toString().trim().toUpperCase();
+      if (DEFAULT_NOTARIS_REKENING[key]) return DEFAULT_NOTARIS_REKENING[key];
+      if (key.indexOf("DEVI ANANJI") !== -1) return DEFAULT_NOTARIS_REKENING["DEVI ANANJI"];
+      if (key.indexOf("DWIE PONNY") !== -1) return DEFAULT_NOTARIS_REKENING["DWIE PONNY S"];
+      if (key.indexOf("JULI CRISTIE") !== -1) return DEFAULT_NOTARIS_REKENING["JULI CRISTIE"];
+      return { noRek: "", atasNama: namaNotaris || "" };
+    }
+
     function getDefaultEmailNotaris(namaNotaris) {
       let key = (namaNotaris || "").toString().trim().toUpperCase();
       if (DEFAULT_NOTARIS_EMAILS[key]) return DEFAULT_NOTARIS_EMAILS[key];

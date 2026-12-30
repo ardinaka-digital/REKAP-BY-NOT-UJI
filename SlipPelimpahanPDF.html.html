@@ -272,6 +272,12 @@
           <td class="meta-label">Status Penampungan</td>
           <td class="meta-value fw-bold"><?= slip.statusLabel ?></td>
         </tr>
+        <? if (slip.rekeningTujuan && slip.rekeningTujuan !== '-') { ?>
+        <tr>
+          <td class="meta-label">Rekening Tujuan</td>
+          <td class="meta-value fw-bold" colspan="3" style="color: #1F3864;"><?= slip.rekeningTujuan ?></td>
+        </tr>
+        <? } ?>
       </table>
 
       <? if (slip.mode !== 'AUDIT') { ?>

@@ -782,6 +782,7 @@
       sisaSetelah: entry.sisaParsed !== null ? entry.sisaParsed : item.sisaNominal,
       uraianBiaya: item.uraianBiaya || '-',
       catatan: entry.note,
+      rekeningTujuan: (function(){ var mr = (entry.raw || '').match(/Rek\.\s*Tujuan:\s*([^|\n]+)/i); return mr && mr[1] ? mr[1].trim() : ''; })(),
       refLog: entry.raw,
       actor: entry.actor !== '-' ? entry.actor : (userSessionGlobal ? userSessionGlobal.username : 'User')
     };
@@ -1036,6 +1037,38 @@
     if (elTrxNom && typeof onInputNominalPelimpahan === 'function') onInputNominalPelimpahan(elTrxNom);
   }
 
+  function toggleRekeningTujuanTrx(mode) {
+    let boxLain = document.getElementById('boxRekeningLainTrx');
+    let hintEmail = document.getElementById('hintEmailRekeningLain');
+    let chkEmail = document.getElementById('swalTrxChkEmail');
+    let containerEmail = document.getElementById('swalTrxContainerEmail');
+    if (mode === 'lain') {
+      if (boxLain) boxLain.classList.remove('d-none');
+      if (hintEmail) hintEmail.classList.remove('d-none');
+      // Rekening lain / pengembalian: default matikan kirim email notaris (user tetap bisa aktifkan manual)
+      if (chkEmail) chkEmail.checked = false;
+      if (containerEmail) containerEmail.classList.add('d-none');
+    } else {
+      if (boxLain) boxLain.classList.add('d-none');
+      if (hintEmail) hintEmail.classList.add('d-none');
+    }
+  }
+
+  function getSelectedRekeningTrx(item) {
+    let modeEl = document.querySelector('input[name="swalTrxModeRek"]:checked');
+    let mode = modeEl ? modeEl.value : 'default';
+    if (mode === 'lain') {
+      let noRek = document.getElementById('swalTrxRekLainNo') ? document.getElementById('swalTrxRekLainNo').value.trim() : '';
+      let atasNama = document.getElementById('swalTrxRekLainNama') ? document.getElementById('swalTrxRekLainNama').value.trim() : '';
+      return { mode: 'lain', noRek: noRek, atasNama: atasNama };
+    }
+    let def = (typeof getDefaultRekeningNotaris === 'function')
+      ? getDefaultRekeningNotaris(item ? item.sheetName : '')
+      : { noRek: '', atasNama: '' };
+    let noDef = document.getElementById('swalTrxRekDefaultNo') ? document.getElementById('swalTrxRekDefaultNo').value.trim() : def.noRek;
+    return { mode: 'default', noRek: noDef, atasNama: def.atasNama || (item ? item.sheetName : '') };
+  }
+
   function modalTransaksikanDana(id) {
     let item = datasetGlobal.find(function(x) { return x.id === id; });
     if (!item) return;
@@ -1047,6 +1080,9 @@
     window._trxTotalKolomFBaru = item.nominal || 0;
 
     let uraianAwal = (item.uraianBiaya && item.uraianBiaya !== '-') ? item.uraianBiaya : '';
+    let defRekObj = (typeof getDefaultRekeningNotaris === 'function')
+      ? getDefaultRekeningNotaris(item.sheetName)
+      : { noRek: '', atasNama: item.sheetName };
 
     // Bangun daftar checklist interaktif per-item dari Kolom D (Coret / Pulihkan / Edit nominal catatan)
     // PENTING: Hanya mengubah Kolom D (Uraian). Kolom F (Total Biaya Awal) tetap 100% terkunci!
@@ -1133,6 +1169,30 @@
             '</div>' +
           '</div>' +
 
+          // REKENING TUJUAN PELIMPAHAN (DEFAULT NOTARIS / REKENING LAIN)
+          '<div class="mb-2 p-2 px-3 border rounded bg-light">' +
+            '<div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">' +
+              '<label class="fw-bold small text-navy mb-0"><i class="fa-solid fa-building-columns me-1 text-primary"></i>Rekening Tujuan Pelimpahan:</label>' +
+              '<div class="btn-group btn-group-sm" role="group">' +
+                '<input type="radio" class="btn-check" name="swalTrxModeRek" id="rekModeDefault" value="default" checked onchange="toggleRekeningTujuanTrx(\'default\')">' +
+                '<label class="btn btn-outline-primary py-0 px-2" style="font-size:0.72rem;" for="rekModeDefault">Rekening Notaris</label>' +
+                '<input type="radio" class="btn-check" name="swalTrxModeRek" id="rekModeLain" value="lain" onchange="toggleRekeningTujuanTrx(\'lain\')">' +
+                '<label class="btn btn-outline-warning text-dark py-0 px-2" style="font-size:0.72rem;" for="rekModeLain">Rekening Lain / Pengembalian</label>' +
+              '</div>' +
+            '</div>' +
+            '<div class="input-group input-group-sm mt-1">' +
+              '<span class="input-group-text bg-white text-muted" style="font-size:0.72rem;">Default</span>' +
+              '<input id="swalTrxRekDefaultNo" type="text" class="form-control fw-bold text-navy" value="' + escapeHtmlSafe(defRekObj.noRek) + '" placeholder="Isi no. rekening notaris...">' +
+              '<span class="input-group-text bg-white small">' + escapeHtmlSafe(defRekObj.atasNama || item.sheetName) + '</span>' +
+            '</div>' +
+            '<div id="boxRekeningLainTrx" class="d-none mt-2 pt-2 border-top">' +
+              '<div class="row g-2">' +
+                '<div class="col-6"><input id="swalTrxRekLainNo" type="text" class="form-control form-control-sm fw-bold" placeholder="No. Rekening Tujuan Lain..."></div>' +
+                '<div class="col-6"><input id="swalTrxRekLainNama" type="text" class="form-control form-control-sm" placeholder="Atas Nama / Ket. (mis. Pengembalian Debitur)"></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
           '<div class="mb-2">' +
             '<label class="fw-bold small mb-1">Keterangan Transaksi (Opsional):</label>' +
             '<input id="swalTrxNoteTambahan" type="text" class="form-control form-control-sm" placeholder="Contoh: Tahap 1 pembayaran UWTO / Pelimpahan sesuai tagihan notaris...">' +
@@ -1172,6 +1232,7 @@
               '<input class="form-check-input" type="checkbox" id="swalTrxChkEmail" onchange="document.getElementById(\'swalTrxContainerEmail\').classList.toggle(\'d-none\', !this.checked)">' +
               '<label class="form-check-label fw-bold small text-navy" for="swalTrxChkEmail"><i class="fa-solid fa-paper-plane me-1 text-primary"></i>Kirim Notifikasi Pelimpahan Dana ke Email Notaris</label>' +
             '</div>' +
+            '<small id="hintEmailRekeningLain" class="d-none text-warning-emphasis fw-semibold d-block mt-1" style="font-size:0.7rem;"><i class="fa-solid fa-circle-info me-1"></i>Tujuan rekening lain / pengembalian dipilih — pilih apakah tetap ingin mengirim email notifikasi atau tidak.</small>' +
             '<div id="swalTrxContainerEmail" class="d-none mt-2">' +
               '<div class="input-group input-group-sm">' +
                 '<span class="input-group-text bg-white"><i class="fa-solid fa-envelope text-muted"></i></span>' +
@@ -1215,11 +1276,19 @@
           return false;
         }
 
+        let rekObj = getSelectedRekeningTrx(item);
+        if (rekObj.mode === 'lain' && !rekObj.noRek) {
+          Swal.showValidationMessage('Masukkan Nomor Rekening Tujuan Lain / Pengembalian terlebih dahulu!');
+          return false;
+        }
+
         return {
           id: id,
           nominalTransaksikan: nominalInput,
           uraianBiayaBaru: uraianColD,
           catatanTambahan: noteTambahan,
+          rekeningTujuan: rekObj.noRek,
+          namaPemilikRekening: rekObj.atasNama,
           pin: pin,
           kirimEmail: isKirimEmail,
           emailNotaris: emailNotaris,
@@ -1257,6 +1326,7 @@
                     tglTransaksi: d.tglPelimpahan,
                     statusLabel: d.statusPenampungan,
                     nominalUtama: d.nominalTrx,
+                    rekeningTujuan: d.rekeningTujuan || '',
                     totalBiaya: d.nominalTotal,
                     sudahSebelum: d.nominalSebelum,
                     sisaSetelah: d.sisaNominal,
@@ -1391,6 +1461,8 @@
         tglAkad: formatTglTampil(item.tglAkad),
         statusLabel: 'Lampiran Transaksi',
         nominalUtama: nomTrx,
+        rekeningTujuan: getSelectedRekeningTrx(item).noRek,
+        namaPemilikRekening: getSelectedRekeningTrx(item).atasNama,
         totalBiaya: totalFinal,
         sudahSebelum: activeTrxSudahDibayar,
         sisaSetelah: sisaSetelah,

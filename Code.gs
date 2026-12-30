@@ -23,6 +23,34 @@ const DEFAULT_NOTARIS_EMAILS = {
   "JULI CRISTIE": ""
 };
 
+// 3c. Rekening Tujuan Default Pelimpahan Notaris
+const DEFAULT_NOTARIS_REKENING = {
+  "DEVI ANANJI": { noRek: "1993000279", atasNama: "DEVI ANANJI" },
+  "DWIE PONNY S": { noRek: "1991191913", atasNama: "DWIE PONNY S" },
+  "JULI CRISTIE": { noRek: "", atasNama: "JULI CRISTIE" }
+};
+
+function getDefaultRekeningNotarisServer(namaNotaris) {
+  var key = (namaNotaris || "").toString().trim().toUpperCase();
+  if (DEFAULT_NOTARIS_REKENING[key]) return DEFAULT_NOTARIS_REKENING[key];
+  if (key.indexOf("DEVI ANANJI") !== -1) return DEFAULT_NOTARIS_REKENING["DEVI ANANJI"];
+  if (key.indexOf("DWIE PONNY") !== -1) return DEFAULT_NOTARIS_REKENING["DWIE PONNY S"];
+  if (key.indexOf("JULI CRISTIE") !== -1) return DEFAULT_NOTARIS_REKENING["JULI CRISTIE"];
+  return { noRek: "", atasNama: namaNotaris || "" };
+}
+
+function formatRekeningTujuanServer(noRek, atasNama, namaNotaris) {
+  var rekClean = (noRek || "").toString().trim();
+  var anClean = (atasNama || "").toString().trim();
+  if (!rekClean && namaNotaris) {
+    var def = getDefaultRekeningNotarisServer(namaNotaris);
+    rekClean = def.noRek || "";
+    if (!anClean) anClean = def.atasNama || "";
+  }
+  if (!rekClean) return "-";
+  return anClean ? (rekClean + " (" + anClean + ")") : rekClean;
+}
+
 function getDefaultEmailNotarisServer(namaNotaris) {
   var key = (namaNotaris || "").toString().trim().toUpperCase();
   if (DEFAULT_NOTARIS_EMAILS[key]) return DEFAULT_NOTARIS_EMAILS[key];
@@ -721,6 +749,10 @@ function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
   var sisaStlhFmt = formatRpServer(sisaStlh);
   var tglPelimpahanFmt = payload.tglPelimpahanCustom || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm");
 
+  var rekTujuanEmail = formatRekeningTujuanServer(payload.rekeningTujuan, payload.namaPemilikRekening, item.sheetName);
+  var rekRow = (rekTujuanEmail && rekTujuanEmail !== "-")
+    ? '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Rekening Tujuan</td><td style="padding: 10px 15px; font-size: 13px; color: #1e3a8a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + rekTujuanEmail + '</td></tr>'
+    : '';
   var uraianRow = payload.uraianBiayaBaru
     ? '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b;">Catatan / Uraian Biaya</td><td style="padding: 10px 15px; font-size: 13px; color: #334155;">' + payload.uraianBiayaBaru + '</td></tr>'
     : '';
@@ -742,6 +774,7 @@ function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
             '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Nominal Pelimpahan</td><td style="padding: 10px 15px; font-size: 14px; color: #059669; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + nominalTrxFmt + '</td></tr>' +
             '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Total Nominal Biaya</td><td style="padding: 10px 15px; font-size: 13px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">' + nominalTotalFmt + '</td></tr>' +
             '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Sisa Belum Ditransaksikan</td><td style="padding: 10px 15px; font-size: 13px; color: #dc2626; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + sisaStlhFmt + '</td></tr>' +
+            rekRow +
             uraianRow +
           '</table>' +
           '<p style="font-size: 12px; color: #94a3b8; margin-bottom: 0; text-align: center;">Diproses oleh: ' + (userEmail || 'System User') + '</p>' +
@@ -836,6 +869,10 @@ function prosesTransaksikanDana(payload, userEmail) {
     if (isUraianBerubah) {
       detailLogParts.push("Update Uraian (Kolom D): " + uraianBaruInput);
     }
+    var rekTujuanStr = formatRekeningTujuanServer(payload.rekeningTujuan, payload.namaPemilikRekening, parsed.sheetName);
+    if (rekTujuanStr && rekTujuanStr !== "-") {
+      detailLogParts.push("Rek. Tujuan: " + rekTujuanStr);
+    }
     if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
       detailLogParts.push("Note Pelimpahan: " + payload.catatanTambahan.trim());
     }
@@ -876,6 +913,8 @@ function prosesTransaksikanDana(payload, userEmail) {
           var payloadEmail = {
             nominalTransaksikan: nominalInputBaru,
             uraianBiayaBaru: uraianEmail,
+            rekeningTujuan: payload.rekeningTujuan || "",
+            namaPemilikRekening: payload.namaPemilikRekening || "",
             emailNotaris: payload.emailNotaris,
             emailTambahan: payload.emailTambahan || payload.cc || "",
             sisaCustom: sisaSisa,
@@ -903,6 +942,7 @@ function prosesTransaksikanDana(payload, userEmail) {
         tglAkad: tglAkadIso,
         uraianBiaya: isUraianBerubah ? uraianBaruInput : uraianLama,
         nominalTrx: nominalInputBaru,
+        rekeningTujuan: rekTujuanStr,
         nominalSebelum: nominalSblm,
         nominalTotal: nominalTotalBaru,
         sisaNominal: sisaSisa,
@@ -1060,10 +1100,16 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
         nominalTotal: nominalTotal
       };
 
+      var rekParsedLog = "";
+      if (selectedLogText) {
+        var matchRek = selectedLogText.match(/Rek\.\s*Tujuan:\s*([^|\n]+)/i);
+        if (matchRek && matchRek[1]) rekParsedLog = matchRek[1].trim();
+      }
       var penerimaResendPel = susunOpsiPenerimaEmail(emailNotaris, emailTambahan || "", parsed.sheetName);
       var payload = {
         nominalTransaksikan: nominalPelimpahanSelected,
         uraianBiayaBaru: row[3] ? row[3].toString().trim() : "",
+        rekeningTujuan: rekParsedLog,
         emailNotaris: emailNotaris,
         emailTambahan: emailTambahan || "",
         sisaCustom: sisaPelimpahan,
@@ -1157,6 +1203,7 @@ function generateSlipPelimpahanPDF(payload) {
       showUraian: (payload.showUraian !== false),
       showCatatan: (payload.showCatatan !== false),
       showLog: (typeof payload.showLog === 'boolean') ? payload.showLog : (mode === "AUDIT"),
+      rekeningTujuan: formatRekeningTujuanServer(payload.rekeningTujuan, payload.namaPemilikRekening, payload.notaris),
       actor: payload.actor || "User"
     };
 
