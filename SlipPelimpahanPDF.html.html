@@ -190,7 +190,7 @@
       page-break-inside: avoid;
     }
     .ttd-table td {
-      width: 33.33%;
+      width: 50%;
       text-align: center;
       vertical-align: top;
       padding: 0 8px;
@@ -232,7 +232,7 @@
           </td>
           <td style="width: 28%; text-align: right; vertical-align: middle;">
             <? if (slip.mode === 'RENCANA') { ?>
-              <span class="badge-mode badge-rencana">Lampiran Rencana</span>
+              <span class="badge-mode badge-rencana">Lampiran Transaksi</span>
             <? } else if (slip.mode === 'REPRINT') { ?>
               <span class="badge-mode badge-reprint">Cetak Ulang (Reprint)</span>
             <? } else if (slip.mode === 'AUDIT') { ?>
@@ -312,23 +312,25 @@
         </table>
       <? } ?>
 
-      <!-- URAIAN / RINCIAN BIAYA -->
-      <div class="section-title">Rincian / Uraian Biaya</div>
-      <div class="note-box" style="background: #f8fafc; border-color: #cbd5e1;">
-        <?= slip.uraianBiaya ?>
-      </div>
+      <? if (slip.showUraian !== false) { ?>
+        <!-- URAIAN / RINCIAN BIAYA -->
+        <div class="section-title">Rincian / Uraian Biaya</div>
+        <div class="note-box" style="background: #f8fafc; border-color: #cbd5e1;">
+          <?= slip.uraianBiaya ?>
+        </div>
+      <? } ?>
 
-      <? if (slip.catatan && slip.catatan !== '-') { ?>
-        <div class="section-title">Catatan / Keterangan Tambahan</div>
+      <? if (slip.showCatatan !== false && slip.catatan && slip.catatan !== '-') { ?>
+        <div class="section-title">Catatan / Keterangan Transaksi</div>
         <div class="note-box"><?= slip.catatan ?></div>
       <? } ?>
 
-      <? if (slip.refLog && slip.refLog !== '') { ?>
+      <? if (slip.showLog === true && slip.refLog && slip.refLog !== '') { ?>
         <div class="section-title">Referensi Catatan Riwayat</div>
         <div class="log-item <?= slip.isPembatalan ? 'batal' : 'trx' ?>"><?= slip.refLog ?></div>
       <? } ?>
 
-      <? if (slip.mode === 'AUDIT' && slip.logLines && slip.logLines.length > 0) { ?>
+      <? if (slip.mode === 'AUDIT' && slip.showLog !== false && slip.logLines && slip.logLines.length > 0) { ?>
         <div class="section-title">Daftar Riwayat Audit Log Lengkap</div>
         <? for (var i = 0; i < slip.logLines.length; i++) {
              var line = slip.logLines[i];
@@ -340,30 +342,25 @@
         <? } ?>
       <? } ?>
 
-      <!-- TANDA TANGAN -->
+      <!-- TANDA TANGAN (2 KOLOM: JABATAN TERTINGGI DI KIRI) -->
       <table class="ttd-table">
         <tr>
           <td>
-            <div>Disiapkan / Diinput Oleh,</div>
+            <div>Mengetahui,<br>Pemimpin Cabang</div>
             <div class="ttd-space"></div>
-            <div class="ttd-line"><?= slip.actor ?></div>
+            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
           </td>
           <td>
             <div>Diperiksa Oleh,<br>Penyelia Admin Kredit</div>
             <div class="ttd-space"></div>
-            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
-          </td>
-          <td>
-            <div>Mengetahui,<br>Pemimpin / Pejabat Berwenang</div>
-            <div class="ttd-space"></div>
-            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
           </td>
         </tr>
       </table>
     </div>
 
     <div class="doc-footer">
-      Lampiran administrasi internal &bull; Harap diverifikasi sesuai dokumen &amp; bukti mutasi transaksi terkait.
+      Petugas / NIP: <strong><?= slip.actor ?></strong> &bull; Lampiran administrasi internal &mdash; harap diverifikasi sesuai dokumen &amp; bukti mutasi transaksi terkait.
     </div>
   </div>
 

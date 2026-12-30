@@ -798,38 +798,12 @@ function prosesTransaksikanDana(payload, userEmail) {
       return { success: false, pesan: "Nominal pelimpahan harus lebih dari Rp 0!" };
     }
 
-    // PROTEKSI UTAMA:
-    // - Kolom D (Uraian) boleh diedit kapan saja saat pelimpahan tanpa menyentuh Kolom F.
-    // - Kolom F (Total Biaya Awal) TERKUNCI & HANYA berubah jika user secara eksplisit
-    //   mengonfirmasi perubahan Kolom F (isUbahKolomF === true && konfirmasiUbahKolomF === true)
-    //   dengan PIN valid serta menyesuaikan Kolom D (Uraian).
-    var isUbahKolomF = (payload.isUbahKolomF === true || payload.isRevisiTotal === true);
+    // PROTEKSI KETAT: Menu Transaksi HANYA untuk transaksi pelimpahan dana.
+    // Kolom F (Total Biaya Awal) dan Kolom D (Uraian) hanya boleh diedit lewat menu Edit.
     var nominalTotalBaru = nominalTotalLama;
-    var uraianBaruInput = (typeof payload.uraianBiayaBaru === 'string') ? payload.uraianBiayaBaru.trim() : "";
-    var isUraianBerubah = (uraianBaruInput !== "" && uraianBaruInput !== uraianLama);
-
-    if (isUbahKolomF) {
-      if (payload.isUbahKolomF === true && payload.konfirmasiUbahKolomF !== true) {
-        return {
-          success: false,
-          pesan: "Perubahan Total Biaya (Kolom F) wajib dicentang konfirmasinya terlebih dahulu."
-        };
-      }
-      var kandidatTotal = parseNominalAman(payload.totalBiayaBaru);
-      if (kandidatTotal <= 0) {
-        return {
-          success: false,
-          pesan: "Perubahan Kolom F ditolak: Total Biaya Awal tidak boleh Rp 0 atau kosong."
-        };
-      }
-      if (!uraianBaruInput) {
-        return {
-          success: false,
-          pesan: "Saat mengubah Total Biaya (Kolom F), Uraian Biaya (Kolom D) wajib disesuaikan dan tidak boleh kosong."
-        };
-      }
-      nominalTotalBaru = kandidatTotal;
-    }
+    var isUraianBerubah = false;
+    var uraianBaruInput = "";
+    var isUbahKolomF = false;
 
     var nominalTotalDitransaksikan = nominalSblm + nominalInputBaru;
 
@@ -1140,7 +1114,7 @@ function generateSlipPelimpahanPDF(payload) {
           ? Math.max(totalBiaya - Math.max(sudahSebelum - nomUtama, 0), 0)
           : Math.max(totalBiaya - (sudahSebelum + nomUtama), 0));
 
-    var judul = "SLIP LAMPIRAN RENCANA PELIMPAHAN DANA";
+    var judul = "LAMPIRAN TRANSAKSI PELIMPAHAN DANA";
     var labelNom = "Nominal yang Akan Ditransaksikan";
     if (mode === "BUKTI") {
       judul = "BUKTI PELIMPAHAN DANA NOTARIS";
@@ -1179,6 +1153,9 @@ function generateSlipPelimpahanPDF(payload) {
       catatan: payload.catatan || "-",
       refLog: payload.refLog || "",
       logLines: payload.logLines || [],
+      showUraian: (payload.showUraian !== false),
+      showCatatan: (payload.showCatatan !== false),
+      showLog: (typeof payload.showLog === 'boolean') ? payload.showLog : (mode === "AUDIT"),
       actor: payload.actor || "User"
     };
 
@@ -1187,7 +1164,7 @@ function generateSlipPelimpahanPDF(payload) {
 
     var htmlContent = template.evaluate().getContent();
     var safeDeb = (slipObj.namaDebitur || "Debitur").replace(/[^a-zA-Z0-9]/g, "_").substring(0, 28);
-    var prefixFile = (mode === "RENCANA") ? "Slip_Rencana_" : ((mode === "REPRINT") ? "Reprint_Slip_" : ((mode === "AUDIT") ? "Audit_Log_" : "Bukti_Trx_"));
+    var prefixFile = (mode === "RENCANA") ? "Lampiran_Transaksi_" : ((mode === "REPRINT") ? "Reprint_Slip_" : ((mode === "AUDIT") ? "Audit_Log_" : "Bukti_Trx_"));
     var fileName = prefixFile + safeDeb + "_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd_HHmm") + ".pdf";
 
     var blob = Utilities.newBlob(htmlContent, 'text/html', 'Slip.html').getAs('application/pdf');
