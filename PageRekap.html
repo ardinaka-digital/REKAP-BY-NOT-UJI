@@ -1042,12 +1042,63 @@
 
     activeTrxItemRef = item;
     activeTrxSudahDibayar = item.nominalDitransaksikan || 0;
+    activeTrxItemsState = parseUraianBiayaItems(item.uraianBiaya);
     window._trxUbahKolomFAktif = false;
     window._trxTotalKolomFBaru = item.nominal || 0;
 
+    let uraianAwal = (item.uraianBiaya && item.uraianBiaya !== '-') ? item.uraianBiaya : '';
+
+    // Bangun daftar checklist interaktif per-item dari Kolom D (Coret / Pulihkan / Edit nominal catatan)
+    // PENTING: Hanya mengubah Kolom D (Uraian). Kolom F (Total Biaya Awal) tetap 100% terkunci!
+    let checklistColDHtml = '';
+    if (activeTrxItemsState && activeTrxItemsState.length > 0) {
+      let rowsItemHtml = '';
+      activeTrxItemsState.forEach(function(biayaObj, i) {
+        let checkedAttr = !biayaObj.isCancelled ? 'checked' : '';
+        let strikeClass = biayaObj.isCancelled ? 'text-decoration-line-through text-danger' : 'text-navy fw-semibold';
+        let disabledInput = biayaObj.isCancelled ? 'disabled' : '';
+        let badgeBatal = biayaObj.isCancelled ? '<span class="badge bg-danger ms-1">Dicoret</span>' : '';
+        let nomBlock = biayaObj.hasNominalTag
+          ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-1">' +
+              '<div class="small text-muted" id="trx_old_nom_' + i + '" style="font-size:0.7rem;">Nominal Awal: <b>' + formatRupiah(biayaObj.nominalAwal) + '</b></div>' +
+              '<div class="input-group input-group-sm" style="max-width: 155px;">' +
+                '<span class="input-group-text bg-light py-0 px-2" style="font-size:0.72rem;">Rp</span>' +
+                '<input type="text" inputmode="numeric" class="form-control py-0 px-2 fw-bold text-primary text-end" style="font-size:0.76rem;" id="trx_nom_input_' + i + '" value="' + new Intl.NumberFormat('id-ID').format(biayaObj.nominalSaatIni) + '" ' + disabledInput + ' oninput="onEditTrxItemNominal(' + i + ', this)">' +
+              '</div>' +
+            '</div>'
+          : '';
+
+        rowsItemHtml +=
+          '<div class="d-flex flex-column border rounded p-2 mb-1 bg-white" id="trx_item_row_' + i + '">' +
+            '<div class="d-flex justify-content-between align-items-center gap-2">' +
+              '<div class="form-check mb-0">' +
+                '<input class="form-check-input" type="checkbox" id="trx_chk_' + i + '" ' + checkedAttr + ' onchange="toggleTrxItemCoret(' + i + ')">' +
+                '<label class="form-check-label small ' + strikeClass + '" id="trx_lbl_' + i + '" for="trx_chk_' + i + '">' +
+                  escapeHtmlSafe(biayaObj.nama) + ' ' + badgeBatal +
+                '</label>' +
+              '</div>' +
+              '<button type="button" class="btn btn-xs ' + (biayaObj.isCancelled ? 'btn-outline-success' : 'btn-outline-danger') + ' py-0 px-2 text-nowrap" style="font-size:0.69rem;" onclick="toggleButtonCoret(' + i + ')">' +
+                '<i class="fa-solid ' + (biayaObj.isCancelled ? 'fa-rotate-left' : 'fa-strikethrough') + ' me-1"></i>' + (biayaObj.isCancelled ? 'Pulihkan' : 'Coret') +
+              '</button>' +
+            '</div>' +
+            nomBlock +
+          '</div>';
+      });
+
+      let totalAktifAwal = buildRevisiUraianPayload().totalRevisiBiaya;
+      checklistColDHtml =
+        '<div class="mb-2">' +
+          '<div class="p-2 bg-light rounded border" style="max-height: 185px; overflow-y: auto;">' + rowsItemHtml + '</div>' +
+          '<div class="d-flex justify-content-between align-items-center mt-1 px-1" style="font-size:0.71rem;">' +
+            '<span class="text-muted">Total item aktif (info Kolom D):</span>' +
+            '<strong class="text-primary" id="swalTrxTotalAktifColD">' + formatRupiah(totalAktifAwal) + '</strong>' +
+          '</div>' +
+        '</div>';
+    }
+
     Swal.fire({
       title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-money-bill-transfer text-success me-2"></i>Transaksikan Pelimpahan Dana</div>',
-      width: '580px',
+      width: '640px',
       html:
         '<div class="text-start fs-6">' +
           '<div class="p-2 px-3 bg-light rounded mb-3 border">' +
@@ -1056,10 +1107,21 @@
               '<span class="text-muted">Notaris: <b>' + escapeHtmlSafe(item.sheetName) + '</b></span>' +
             '</div>' +
             '<hr class="my-1">' +
-            '<div class="d-flex justify-content-between small"><span class="text-muted">Total Biaya Akad (Kolom F):</span><b class="text-navy" id="swalTrxTotalDisplay">' + formatRupiah(item.nominal) + '</b></div>' +
+            '<div class="d-flex justify-content-between small"><span class="text-muted">Total Biaya Akad (Kolom F — Terkunci):</span><b class="text-navy" id="swalTrxTotalDisplay">' + formatRupiah(item.nominal) + '</b></div>' +
             '<div class="d-flex justify-content-between small"><span class="text-muted">Sudah Ditransaksikan:</span><b class="text-success">' + formatRupiah(item.nominalDitransaksikan) + '</b></div>' +
             '<div class="d-flex justify-content-between small"><span class="text-muted">Sisa Maksimal Pelimpahan:</span><b class="text-danger" id="swalTrxSisaDisplay">' + formatRupiah(item.sisaNominal) + '</b></div>' +
-            '<div class="mt-1 pt-1 border-top text-muted" style="font-size:0.69rem;"><i class="fa-solid fa-lock me-1"></i>Menu ini khusus untuk transaksi pelimpahan. Perubahan <b>Kolom F / Uraian (Kolom D)</b> hanya dilakukan melalui tombol <b>Edit</b>.</div>' +
+            '<div class="mt-1 pt-1 border-top text-muted" style="font-size:0.69rem;"><i class="fa-solid fa-lock me-1"></i><b>Kolom F</b> terkunci aman (ubah hanya lewat tombol <b>Edit</b>). Coret / edit rincian di bawah hanya mengubah <b>Kolom D</b>.</div>' +
+          '</div>' +
+
+          // URAIAN BIAYA (KOLOM D): CHECKLIST CORET/PULIHKAN + EDIT TEKS BEBAS
+          '<div class="mb-3 p-2 px-3 border rounded bg-white">' +
+            '<div class="d-flex justify-content-between align-items-center mb-1">' +
+              '<label class="fw-bold small text-navy mb-0"><i class="fa-solid fa-list-check me-1 text-primary"></i>Uraian Biaya (Kolom D — Boleh Coret / Edit):</label>' +
+              '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;">Kolom F Tidak Berubah</span>' +
+            '</div>' +
+            checklistColDHtml +
+            '<label class="small text-muted mb-1" style="font-size:0.7rem;">Teks Kolom D (otomatis terupdate saat item dicoret, bisa ditambah catatan):</label>' +
+            '<textarea id="swalTrxUraianColD" class="form-control form-control-sm" rows="2" placeholder="Contoh: [BATAL] BY HT, trx (bayar pajak jual beli)...">' + escapeHtmlSafe(uraianAwal) + '</textarea>' +
           '</div>' +
 
           '<div class="mb-2">' +
@@ -1134,6 +1196,7 @@
         }
         let pin = document.getElementById('swalTrxPIN').value;
         let noteTambahan = document.getElementById('swalTrxNoteTambahan') ? document.getElementById('swalTrxNoteTambahan').value.trim() : '';
+        let uraianColD = document.getElementById('swalTrxUraianColD') ? document.getElementById('swalTrxUraianColD').value.trim() : '';
         let nominalInput = getUnformattedNumber(document.getElementById('swalTrxNominal').value);
 
         if (nominalInput <= 0) {
@@ -1155,6 +1218,7 @@
         return {
           id: id,
           nominalTransaksikan: nominalInput,
+          uraianBiayaBaru: uraianColD,
           catatanTambahan: noteTambahan,
           pin: pin,
           kirimEmail: isKirimEmail,
@@ -1330,7 +1394,7 @@
         totalBiaya: totalFinal,
         sudahSebelum: activeTrxSudahDibayar,
         sisaSetelah: sisaSetelah,
-        uraianBiaya: item.uraianBiaya || '-',
+        uraianBiaya: (document.getElementById('swalTrxUraianColD') && document.getElementById('swalTrxUraianColD').value.trim()) ? document.getElementById('swalTrxUraianColD').value.trim() : (item.uraianBiaya || '-'),
         catatan: catatan || '-',
         showUraian: chkUraian ? chkUraian.checked : true,
         showCatatan: chkCatatan ? chkCatatan.checked : true,

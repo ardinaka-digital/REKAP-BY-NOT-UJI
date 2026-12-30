@@ -798,12 +798,13 @@ function prosesTransaksikanDana(payload, userEmail) {
       return { success: false, pesan: "Nominal pelimpahan harus lebih dari Rp 0!" };
     }
 
-    // PROTEKSI KETAT: Menu Transaksi HANYA untuk transaksi pelimpahan dana.
-    // Kolom F (Total Biaya Awal) dan Kolom D (Uraian) hanya boleh diedit lewat menu Edit.
+    // PROTEKSI KETAT:
+    // - Kolom F (Total Biaya Awal) 100% TERKUNCI di menu Transaksi (edit Kolom F hanya lewat menu Edit).
+    // - Kolom D (Uraian Biaya) boleh diperbarui / dicoret ([BATAL] ...) dari menu Transaksi tanpa mengubah Kolom F.
     var nominalTotalBaru = nominalTotalLama;
-    var isUraianBerubah = false;
-    var uraianBaruInput = "";
     var isUbahKolomF = false;
+    var uraianBaruInput = (typeof payload.uraianBiayaBaru === 'string') ? payload.uraianBiayaBaru.trim() : "";
+    var isUraianBerubah = (uraianBaruInput !== "" && uraianBaruInput !== uraianLama);
 
     var nominalTotalDitransaksikan = nominalSblm + nominalInputBaru;
 
