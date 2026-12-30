@@ -989,6 +989,54 @@
 
     let uraianAwal = (item.uraianBiaya && item.uraianBiaya !== '-') ? item.uraianBiaya : '';
 
+    // Bangun daftar checklist interaktif per-item dari Kolom D (sama seperti input awal)
+    // Coret / Pulihkan item HANYA memperbarui Kolom D — Kolom F tetap terkunci aman!
+    let checklistColDHtml = '';
+    if (activeTrxItemsState && activeTrxItemsState.length > 0) {
+      let rowsItemHtml = '';
+      activeTrxItemsState.forEach(function(biayaObj, i) {
+        let checkedAttr = !biayaObj.isCancelled ? 'checked' : '';
+        let strikeClass = biayaObj.isCancelled ? 'text-decoration-line-through text-danger' : 'text-navy fw-semibold';
+        let disabledInput = biayaObj.isCancelled ? 'disabled' : '';
+        let badgeBatal = biayaObj.isCancelled ? '<span class="badge bg-danger ms-1">Dicoret</span>' : '';
+        let nomBlock = biayaObj.hasNominalTag
+          ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-1">' +
+              '<div class="small text-muted" id="trx_old_nom_' + i + '" style="font-size:0.7rem;">Nominal Awal: <b>' + formatRupiah(biayaObj.nominalAwal) + '</b></div>' +
+              '<div class="input-group input-group-sm" style="max-width: 155px;">' +
+                '<span class="input-group-text bg-light py-0 px-2" style="font-size:0.72rem;">Rp</span>' +
+                '<input type="text" inputmode="numeric" class="form-control py-0 px-2 fw-bold text-primary text-end" style="font-size:0.76rem;" id="trx_nom_input_' + i + '" value="' + new Intl.NumberFormat('id-ID').format(biayaObj.nominalSaatIni) + '" ' + disabledInput + ' oninput="onEditTrxItemNominal(' + i + ', this)">' +
+              '</div>' +
+            '</div>'
+          : '';
+
+        rowsItemHtml +=
+          '<div class="d-flex flex-column border rounded p-2 mb-1 bg-white" id="trx_item_row_' + i + '">' +
+            '<div class="d-flex justify-content-between align-items-center gap-2">' +
+              '<div class="form-check mb-0">' +
+                '<input class="form-check-input" type="checkbox" id="trx_chk_' + i + '" ' + checkedAttr + ' onchange="toggleTrxItemCoret(' + i + ')">' +
+                '<label class="form-check-label small ' + strikeClass + '" id="trx_lbl_' + i + '" for="trx_chk_' + i + '">' +
+                  escapeHtmlSafe(biayaObj.nama) + ' ' + badgeBatal +
+                '</label>' +
+              '</div>' +
+              '<button type="button" class="btn btn-xs ' + (biayaObj.isCancelled ? 'btn-outline-success' : 'btn-outline-danger') + ' py-0 px-2 text-nowrap" style="font-size:0.69rem;" onclick="toggleButtonCoret(' + i + ')">' +
+                '<i class="fa-solid ' + (biayaObj.isCancelled ? 'fa-rotate-left' : 'fa-strikethrough') + ' me-1"></i>' + (biayaObj.isCancelled ? 'Pulihkan' : 'Coret') +
+              '</button>' +
+            '</div>' +
+            nomBlock +
+          '</div>';
+      });
+
+      let totalAktifAwal = buildRevisiUraianPayload().totalRevisiBiaya;
+      checklistColDHtml =
+        '<div class="mb-2">' +
+          '<div class="p-2 bg-light rounded border" style="max-height: 190px; overflow-y: auto;">' + rowsItemHtml + '</div>' +
+          '<div class="d-flex justify-content-between align-items-center mt-1 px-1" style="font-size:0.71rem;">' +
+            '<span class="text-muted">Total item aktif (info Kolom D):</span>' +
+            '<strong class="text-primary" id="swalTrxTotalAktifColD">' + formatRupiah(totalAktifAwal) + '</strong>' +
+          '</div>' +
+        '</div>';
+    }
+
     Swal.fire({
       title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-money-bill-transfer text-success me-2"></i>Monitor &amp; Transaksikan Pelimpahan</div>',
       width: '650px',
@@ -1023,6 +1071,7 @@
             '<div class="input-group input-group-sm mb-2">' +
               '<span class="input-group-text bg-white fw-bold">Rp</span>' +
               '<input id="swalTrxKolomFBaru" type="text" inputmode="numeric" class="form-control fw-bold text-danger" value="' + new Intl.NumberFormat('id-ID').format(item.nominal || 0) + '" oninput="onInputUbahKolomF(this)">' +
+              '<button type="button" class="btn btn-outline-primary fw-semibold" onclick="terapkanTotalAktifKeKolomF()" title="Isi otomatis dengan total item aktif (tidak dicoret)">Samakan Total Aktif</button>' +
             '</div>' +
             '<div class="form-check mb-0">' +
               '<input class="form-check-input" type="checkbox" id="swalTrxKonfirmUbahF">' +
@@ -1036,7 +1085,9 @@
               '<label class="fw-bold small text-navy mb-0"><i class="fa-solid fa-file-lines me-1 text-primary"></i>Uraian Biaya (Kolom D — Boleh Diedit):</label>' +
               '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;" id="badgeModeKolomF">Kolom F Tetap Aman</span>' +
             '</div>' +
-            '<textarea id="swalTrxUraianColD" class="form-control form-control-sm" rows="3" placeholder="Contoh: [BATAL] BY HT, trx (bayar pajak jual beli)...">' + escapeHtmlSafe(uraianAwal) + '</textarea>' +
+            checklistColDHtml +
+            '<label class="small text-muted mb-1" style="font-size:0.7rem;">Preview / Edit Teks Kolom D (otomatis terupdate saat item dicoret):</label>' +
+            '<textarea id="swalTrxUraianColD" class="form-control form-control-sm" rows="2" placeholder="Contoh: [BATAL] BY HT, trx (bayar pajak jual beli)...">' + escapeHtmlSafe(uraianAwal) + '</textarea>' +
             '<small class="text-muted d-block mt-1" style="font-size:0.69rem;">Edit teks di sini (misal coret <code>[BATAL]</code> atau tambah keterangan) hanya mengubah <b>Kolom D</b>. Kolom F tidak akan tergantikan.</small>' +
           '</div>' +
 
@@ -1293,9 +1344,8 @@
 
     let totalFinal = getCurrentActiveTotalBiaya();
     let sisaSetelah = Math.max(totalFinal - (activeTrxSudahDibayar + nomTrx), 0);
-    let uraianCetak = (activeTrxIsRevisiMode && activeTrxHasValidNominals)
-      ? buildRevisiUraianPayload().uraianStr
-      : (item.uraianBiaya || '-');
+    let elColDCetak = document.getElementById('swalTrxUraianColD');
+    let uraianCetak = (elColDCetak && elColDCetak.value.trim()) ? elColDCetak.value.trim() : (item.uraianBiaya || '-');
 
     // Buka di tab baru tanpa menutup modal SweetAlert yang sedang aktif
     google.script.run
@@ -1389,21 +1439,44 @@
     recalculateTrxModalTotals();
   }
 
+  function syncUraianColDDariChecklist() {
+    if (!activeTrxItemsState || activeTrxItemsState.length === 0) return;
+    let uraianObj = buildRevisiUraianPayload();
+    let elTxt = document.getElementById('swalTrxUraianColD');
+    if (elTxt) elTxt.value = uraianObj.uraianStr;
+    let elInfoAktif = document.getElementById('swalTrxTotalAktifColD');
+    if (elInfoAktif) elInfoAktif.innerText = formatRupiah(uraianObj.totalRevisiBiaya);
+  }
+
+  function terapkanTotalAktifKeKolomF() {
+    let uraianObj = buildRevisiUraianPayload();
+    if (uraianObj.totalRevisiBiaya <= 0) {
+      Swal.showValidationMessage('Total item aktif saat ini Rp 0. Pulihkan minimal 1 item atau ketik nominal Kolom F manual.');
+      return;
+    }
+    let inpF = document.getElementById('swalTrxKolomFBaru');
+    if (inpF) {
+      inpF.value = new Intl.NumberFormat('id-ID').format(uraianObj.totalRevisiBiaya);
+      onInputUbahKolomF(inpF);
+    }
+  }
+
   function recalculateTrxModalTotals() {
+    // Selalu sinkronkan teks Kolom D & info total item aktif saat item dicoret/diedit
+    // Kolom F tetap TERKUNCI kecuali panel "Ubah Kolom F" sedang dibuka
+    syncUraianColDDariChecklist();
+
     let totalAktif = getCurrentActiveTotalBiaya();
     let sisaBaru = Math.max(totalAktif - activeTrxSudahDibayar, 0);
 
-    let elTotalTop = document.getElementById('swalTrxTotalDisplay');
-    let elTotalRev = document.getElementById('swalTrxTotalRevisiDisplay');
+    let elTotalDisp = document.getElementById('swalTrxTotalDisplay');
     let elSisaDisp = document.getElementById('swalTrxSisaDisplay');
-    let elInputTrx = document.getElementById('swalTrxNominal');
-
-    if (elTotalTop) elTotalTop.innerText = formatRupiah(totalAktif);
-    if (elTotalRev) elTotalRev.innerText = formatRupiah(totalAktif);
+    if (elTotalDisp) elTotalDisp.innerText = formatRupiah(totalAktif);
     if (elSisaDisp) elSisaDisp.innerText = formatRupiah(sisaBaru);
-    if (elInputTrx) {
-      elInputTrx.value = new Intl.NumberFormat('id-ID').format(sisaBaru);
-      onInputNominalPelimpahan(elInputTrx);
+
+    let elTrxNom = document.getElementById('swalTrxNominal');
+    if (elTrxNom && typeof onInputNominalPelimpahan === 'function') {
+      onInputNominalPelimpahan(elTrxNom);
     }
   }
 
