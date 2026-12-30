@@ -242,17 +242,19 @@
         colBiaya = '<div class="fw-bold text-navy">' + formatRupiah(item.nominal) + '</div>';
       }
 
-      let badgePenampungan = item.statusPenampungan === "Sudah Ditransaksikan"
-        ? '<span class="badge badge-ditransaksikan px-2 py-1 mb-1 d-block">Ditransaksikan</span>'
-        : (item.nominalDitransaksikan > 0
-            ? '<span class="badge bg-info text-dark px-2 py-1 mb-1 d-block">Parsial</span>'
-            : '<span class="badge badge-penampungan px-2 py-1 mb-1 d-block">Penampungan</span>');
+      let badgePenampungan = item.statusPenampungan === "Pindah Notaris"
+        ? '<span class="badge bg-secondary text-white px-2 py-1 mb-1 d-block">Pindah Notaris</span>'
+        : (item.statusPenampungan === "Sudah Ditransaksikan"
+            ? '<span class="badge badge-ditransaksikan px-2 py-1 mb-1 d-block">Ditransaksikan</span>'
+            : (item.nominalDitransaksikan > 0
+                ? '<span class="badge bg-info text-dark px-2 py-1 mb-1 d-block">Parsial</span>'
+                : '<span class="badge badge-penampungan px-2 py-1 mb-1 d-block">Penampungan</span>'));
 
       let badgeBerkas = item.statusBerkas === "Selesai"
         ? '<span class="badge badge-selesai px-2 py-1 d-block">Selesai</span>'
         : '<span class="badge badge-progress px-2 py-1 d-block">In Progress</span>';
 
-      let btnTrx = item.sisaNominal > 0
+      let btnTrx = (item.sisaNominal > 0 && item.statusPenampungan !== "Pindah Notaris")
         ? '<button class="btn btn-success" onclick="modalTransaksikanDana(\'' + safeId + '\')" title="Monitor &amp; Transaksikan Pelimpahan"><i class="fa-solid fa-money-bill-transfer"></i></button>'
         : '';
       let btnBatal = item.nominalDitransaksikan > 0
@@ -847,6 +849,82 @@
   // ==========================================
   // MODAL FULL EDIT DATA TRANSAKSI
   // ==========================================
+  function modalMigrasiNotaris(id) {
+    let item = datasetGlobal.find(function(x) { return x.id === id; });
+    if (!item) return;
+
+    let daftarNotaris = ["DEVI ANANJI", "DWIE PONNY S", "JULI CRISTIE"];
+    let opsiTujuan = '';
+    daftarNotaris.forEach(function(n) {
+      if (n !== item.sheetName) {
+        opsiTujuan += '<option value="' + escapeHtmlSafe(n) + '">' + escapeHtmlSafe(n) + '</option>';
+      }
+    });
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-right-left text-warning me-2"></i>Migrasi / Pindah Notaris</div>',
+      width: '520px',
+      html:
+        '<div class="text-start small">' +
+          '<div class="p-2 bg-light rounded border mb-2">' +
+            '<div>Debitur: <b class="text-navy">' + escapeHtmlSafe(item.namaDebitur) + '</b></div>' +
+            '<div>Notaris Asal: <b class="text-danger">' + escapeHtmlSafe(item.sheetName) + '</b></div>' +
+            '<div>Total Biaya: <b>' + formatRupiah(item.nominal) + '</b> | Sudah Trx: <b>' + formatRupiah(item.nominalDitransaksikan) + '</b></div>' +
+          '</div>' +
+          '<div class="mb-2">' +
+            '<label class="fw-bold small mb-1">Pindahkan ke Sheet Notaris Tujuan:</label>' +
+            '<select id="swalMigrasiTujuan" class="form-select fw-bold text-primary">' + opsiTujuan + '</select>' +
+          '</div>' +
+          '<div class="mb-2">' +
+            '<label class="fw-bold small mb-1">Alasan / Catatan Migrasi (Opsional):</label>' +
+            '<input id="swalMigrasiAlasan" type="text" class="form-control form-control-sm" placeholder="Contoh: Pengalihan akad / revisi penunjukan notaris...">' +
+          '</div>' +
+          '<div class="mb-2">' +
+            '<label class="fw-bold small text-danger mb-1"><i class="fa-solid fa-key me-1"></i>Masukkan PIN Konfirmasi (Default: 1234):</label>' +
+            '<input id="swalMigrasiPIN" type="password" class="form-control form-control-sm" placeholder="****" maxlength="6">' +
+          '</div>' +
+          '<div class="alert alert-warning py-2 px-3 mb-0" style="font-size:0.73rem;">' +
+            '<i class="fa-solid fa-shield-halved me-1"></i>Data akan dipindahkan ke sheet tujuan secara otomatis. Baris lama di <b>' + escapeHtmlSafe(item.sheetName) + '</b> <b>tidak dihapus</b> melainkan dicoret <code>[PINDAH KE ...]</code> &amp; dinolkan (<b>Rp 0</b>) agar tidak terjadi duplikasi saldo.' +
+          '</div>' +
+        '</div>',
+      showCancelButton: true,
+      confirmButtonText: '<i class="fa-solid fa-right-left me-1"></i> Pindahkan Sekarang',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#f59e0b',
+      preConfirm: function() {
+        let tujuan = document.getElementById('swalMigrasiTujuan').value;
+        let alasan = document.getElementById('swalMigrasiAlasan').value.trim();
+        let pin = document.getElementById('swalMigrasiPIN').value;
+        if (!tujuan) {
+          Swal.showValidationMessage('Pilih notaris tujuan!');
+          return false;
+        }
+        if (!pin) {
+          Swal.showValidationMessage('PIN Konfirmasi wajib diisi!');
+          return false;
+        }
+        return { id: id, notarisTujuan: tujuan, alasan: alasan, pin: pin };
+      }
+    }).then(function(res) {
+      if (res.isConfirmed && res.value) {
+        Swal.fire({ title: 'Memindahkan Data...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.success) {
+              Swal.fire({ icon: 'success', title: 'Migrasi Berhasil!', text: r.pesan, confirmButtonColor: '#1F3864' });
+              muatDataTransaksiServer();
+            } else {
+              Swal.fire('Gagal Migrasi!', r ? r.pesan : 'Terjadi kesalahan server.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .migrasiPindahNotaris(res.value, userSessionGlobal ? userSessionGlobal.username : 'User');
+      }
+    });
+  }
+
   function modalEditFull(id) {
     let item = datasetGlobal.find(function(x) { return x.id === id; });
     if (!item) return;
@@ -873,8 +951,16 @@
             '<select id="swalEditStatus" class="form-select">' +
               '<option value="Dalam Penampungan"' + (item.statusPenampungan === 'Dalam Penampungan' ? ' selected' : '') + '>Dalam Penampungan</option>' +
               '<option value="Sudah Ditransaksikan"' + (item.statusPenampungan === 'Sudah Ditransaksikan' ? ' selected' : '') + '>Sudah Ditransaksikan</option>' +
+              (item.statusPenampungan === 'Pindah Notaris' ? '<option value="Pindah Notaris" selected>Pindah Notaris</option>' : '') +
             '</select>' +
           '</div>' +
+          (item.statusPenampungan !== 'Pindah Notaris'
+            ? '<div class="mb-2 p-2 rounded border border-warning bg-warning-subtle d-flex justify-content-between align-items-center gap-2">' +
+                '<div class="small text-dark" style="font-size:0.73rem;"><i class="fa-solid fa-right-left text-warning-emphasis me-1"></i>Pindahkan rekap ini ke sheet notaris lain (asal otomatis dicoret &amp; Rp 0)?</div>' +
+                '<button type="button" class="btn btn-sm btn-warning text-dark fw-bold text-nowrap" onclick="modalMigrasiNotaris(\'' + escapeHtmlSafe(id) + '\')"><i class="fa-solid fa-share-from-square me-1"></i>Migrasi</button>' +
+              '</div>'
+            : '<div class="alert alert-secondary py-1 px-2 small mb-2" style="font-size:0.72rem;"><i class="fa-solid fa-circle-info me-1"></i>Data ini sudah ditandai <b>Pindah Notaris</b> (dicoret &amp; Rp 0 sebagai arsip).</div>'
+          ) +
           '<div class="mb-2 border-top pt-2 mt-2">' +
             '<div class="form-check form-switch mb-1">' +
               '<input class="form-check-input" type="checkbox" id="swalEditChkEmail" onchange="document.getElementById(\'swalEditContainerEmail\').classList.toggle(\'d-none\', !this.checked)">' +

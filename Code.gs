@@ -670,6 +670,128 @@ function simpanEditFull(payload, userEmail) {
   }
 }
 
+function findNextEmptyRowByDebitur(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 4) return 4;
+  var colB = sheet.getRange(1, 2, lastRow, 1).getValues();
+  var lastFilled = 3;
+  for (var i = colB.length - 1; i >= 3; i--) {
+    var val = colB[i][0];
+    if (val !== "" && val !== null && val.toString().trim() !== "") {
+      lastFilled = i + 1;
+      break;
+    }
+  }
+  return lastFilled + 1;
+}
+
+function migrasiPindahNotaris(payload, userEmail) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    if (!payload || !payload.id) {
+      return { success: false, pesan: "Data transaksi tidak lengkap!" };
+    }
+    if (!payload.pin || payload.pin !== getAppPin()) {
+      return { success: false, pesan: "PIN Konfirmasi salah! Migrasi dibatalkan." };
+    }
+
+    var parsed = parseRowIdSafe(payload.id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
+
+    var notarisAsal = parsed.sheetName;
+    var notarisTujuan = (payload.notarisTujuan || "").toString().trim();
+    if (!notarisTujuan || NOTARIS_LIST.indexOf(notarisTujuan) === -1) {
+      return { success: false, pesan: "Notaris tujuan tidak valid!" };
+    }
+    if (notarisTujuan === notarisAsal) {
+      return { success: false, pesan: "Notaris tujuan sama dengan notaris asal (" + notarisAsal + ")." };
+    }
+
+    var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
+    var sheetAsal = ss.getSheetByName(notarisAsal);
+    var sheetTujuan = ss.getSheetByName(notarisTujuan);
+    if (!sheetAsal) return { success: false, pesan: "Sheet asal '" + notarisAsal + "' tidak ditemukan!" };
+    if (!sheetTujuan) return { success: false, pesan: "Sheet tujuan '" + notarisTujuan + "' tidak ditemukan!" };
+
+    var rowAsal = parsed.rowIndex;
+    var dataAsal = sheetAsal.getRange(rowAsal, 1, 1, 13).getValues()[0];
+    var statusAsal = (dataAsal[8] || "").toString().trim();
+    if (statusAsal === "Pindah Notaris") {
+      return { success: false, pesan: "Transaksi ini sudah pernah dimigrasi / dipindahkan sebelumnya!" };
+    }
+
+    var namaDebitur = dataAsal[1] ? dataAsal[1].toString().trim() : "-";
+    var uraianLama = dataAsal[3] ? dataAsal[3].toString().trim() : "-";
+    var nominalAwal = parseNominalAman(dataAsal[5]);
+    var logLama = dataAsal[9] ? dataAsal[9].toString() : "";
+    var plafonAwal = parseNominalAman(dataAsal[11]);
+    var sudahTrxAwal = parseNominalAman(dataAsal[12]);
+
+    if (nominalAwal <= 0 && sudahTrxAwal <= 0) {
+      return { success: false, pesan: "Nominal transaksi ini sudah Rp 0 (tidak ada saldo untuk dimigrasi)." };
+    }
+
+    var tglNowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm");
+    var alasan = (payload.alasan || "Pindah notaris").toString().trim();
+    var actor = userEmail || "User";
+
+    // 1. Tulis ke SHEET TUJUAN (baris baru tanpa duplikasi)
+    var newRow = findNextEmptyRowByDebitur(sheetTujuan);
+    var nextNoUrut = newRow - 3;
+    var logMasuk = "[" + tglNowStr + "] MIGRASI MASUK dari " + notarisAsal + " (Baris #" + rowAsal + ") oleh " + actor + " | Alasan: " + alasan;
+    var logTujuan = logLama ? (logLama + "\n" + logMasuk) : logMasuk;
+
+    var rowBaru = [
+      nextNoUrut,
+      dataAsal[1],                 // B: Nama Debitur
+      dataAsal[2],                 // C: Tgl Akad
+      uraianLama,                  // D: Uraian
+      dataAsal[4],                 // E: Sub Nominal
+      nominalAwal,                 // F: Total Biaya
+      dataAsal[6],                 // G: Catatan Alko
+      dataAsal[7],                 // H: Tgl Pelimpahan
+      dataAsal[8] || "Dalam Penampungan", // I: Status Penampungan
+      logTujuan,                   // J: Audit Log
+      dataAsal[10],                // K: Skim Kredit
+      plafonAwal,                  // L: Plafon
+      sudahTrxAwal                 // M: Total Ditransaksikan
+    ];
+
+    sheetTujuan.getRange(newRow, 1, 1, 13).setValues([rowBaru]);
+    sheetTujuan.getRange(newRow, 6).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+    sheetTujuan.getRange(newRow, 12).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+    sheetTujuan.getRange(newRow, 13).setNumberFormat('#,##0');
+
+    // 2. CORET & NOL-KAN DI SHEET ASAL (arsip tetap ada, saldo 0 agar tidak dobel hitung!)
+    var prefixPindah = "[PINDAH KE " + notarisTujuan + "] ";
+    var uraianCoret = (uraianLama.indexOf(prefixPindah) === 0) ? uraianLama : (prefixPindah + uraianLama);
+    var logKeluar = "[" + tglNowStr + "] MIGRASI KELUAR -> Pindah ke " + notarisTujuan + " (Baris #" + newRow + ") oleh " + actor +
+                    " | Alasan: " + alasan +
+                    " | Nominal awal: " + formatRpServer(nominalAwal) +
+                    ", Terbayar awal: " + formatRpServer(sudahTrxAwal) +
+                    " (dinolkan agar tidak duplikasi)";
+    var logAsalBaru = logLama ? (logLama + "\n" + logKeluar) : logKeluar;
+
+    sheetAsal.getRange(rowAsal, 4).setValue(uraianCoret);
+    sheetAsal.getRange(rowAsal, 6).setValue(0).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+    sheetAsal.getRange(rowAsal, 9).setValue("Pindah Notaris");
+    sheetAsal.getRange(rowAsal, 10).setValue(logAsalBaru);
+    sheetAsal.getRange(rowAsal, 13).setValue(0).setNumberFormat('#,##0');
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      pesan: "Berhasil migrasi " + namaDebitur + " dari " + notarisAsal + " ke " + notarisTujuan + " (baris #" + newRow + "). Baris asal sudah dicoret & dinolkan (Rp 0) agar tidak duplikasi!"
+    };
+  } catch (err) {
+    return { success: false, pesan: "Gagal migrasi: " + err.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function hapusTransaksi(id) {
   var lock = LockService.getScriptLock();
   try {
