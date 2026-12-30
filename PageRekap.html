@@ -917,6 +917,65 @@
   // MODAL MONITOR & TRANSAKSIKAN PELIMPAHAN DANA
   // (MODE AMAN TERKUNCI + CETAK LAMPIRAN NOMINAL)
   // ==========================================
+  function togglePanelUbahKolomF() {
+    let panel = document.getElementById('panelUbahKolomF');
+    let badge = document.getElementById('badgeModeKolomF');
+    let btn = document.getElementById('btnToggleUbahKolomF');
+    if (!panel) return;
+    window._trxUbahKolomFAktif = true;
+    panel.classList.remove('d-none');
+    if (btn) btn.classList.add('d-none');
+    if (badge) {
+      badge.className = 'badge bg-warning text-dark border border-warning-subtle';
+      badge.innerText = 'Wajib Sesuaikan D & PIN';
+    }
+    let inpF = document.getElementById('swalTrxKolomFBaru');
+    if (inpF) {
+      inpF.focus();
+      inpF.select();
+    }
+  }
+
+  function batalPanelUbahKolomF() {
+    let panel = document.getElementById('panelUbahKolomF');
+    let badge = document.getElementById('badgeModeKolomF');
+    let btn = document.getElementById('btnToggleUbahKolomF');
+    let chk = document.getElementById('swalTrxKonfirmUbahF');
+    let inpF = document.getElementById('swalTrxKolomFBaru');
+    window._trxUbahKolomFAktif = false;
+    if (panel) panel.classList.add('d-none');
+    if (btn) btn.classList.remove('d-none');
+    if (chk) chk.checked = false;
+    if (activeTrxItemRef && inpF) {
+      inpF.value = new Intl.NumberFormat('id-ID').format(activeTrxItemRef.nominal || 0);
+      window._trxTotalKolomFBaru = activeTrxItemRef.nominal || 0;
+      let elTotal = document.getElementById('swalTrxTotalDisplay');
+      let elSisa = document.getElementById('swalTrxSisaDisplay');
+      let sisa = Math.max((activeTrxItemRef.nominal || 0) - activeTrxSudahDibayar, 0);
+      if (elTotal) elTotal.innerText = formatRupiah(activeTrxItemRef.nominal || 0);
+      if (elSisa) elSisa.innerText = formatRupiah(sisa);
+      let elTrxNom = document.getElementById('swalTrxNominal');
+      if (elTrxNom && typeof onInputNominalPelimpahan === 'function') onInputNominalPelimpahan(elTrxNom);
+    }
+    if (badge) {
+      badge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+      badge.innerText = 'Kolom F Tetap Aman';
+    }
+  }
+
+  function onInputUbahKolomF(el) {
+    formatNumberInput(el);
+    let val = getUnformattedNumber(el.value);
+    window._trxTotalKolomFBaru = val;
+    let elTotal = document.getElementById('swalTrxTotalDisplay');
+    let elSisa = document.getElementById('swalTrxSisaDisplay');
+    let sisa = Math.max(val - activeTrxSudahDibayar, 0);
+    if (elTotal) elTotal.innerText = formatRupiah(val);
+    if (elSisa) elSisa.innerText = formatRupiah(sisa);
+    let elTrxNom = document.getElementById('swalTrxNominal');
+    if (elTrxNom && typeof onInputNominalPelimpahan === 'function') onInputNominalPelimpahan(elTrxNom);
+  }
+
   function modalTransaksikanDana(id) {
     let item = datasetGlobal.find(function(x) { return x.id === id; });
     if (!item) return;
@@ -925,82 +984,61 @@
     activeTrxSudahDibayar = item.nominalDitransaksikan || 0;
     activeTrxItemsState = parseUraianBiayaItems(item.uraianBiaya);
     activeTrxIsRevisiMode = false;
+    window._trxUbahKolomFAktif = false;
+    window._trxTotalKolomFBaru = item.nominal || 0;
 
-    let sumTagged = 0;
-    activeTrxItemsState.forEach(function(obj) {
-      if (obj.hasNominalTag && !obj.isCancelled) sumTagged += obj.nominalAwal;
-    });
-    activeTrxHasValidNominals = (sumTagged > 0);
-
-    let itemsChecklistHtml = '';
-    if (activeTrxItemsState.length > 0 && activeTrxHasValidNominals) {
-      activeTrxItemsState.forEach(function(biayaObj, i) {
-        let checkedAttr = !biayaObj.isCancelled ? 'checked' : '';
-        let strikeClass = biayaObj.isCancelled ? 'text-decoration-line-through text-danger' : 'text-navy fw-semibold';
-        let disabledInput = biayaObj.isCancelled ? 'disabled' : '';
-        let badgeBatal = biayaObj.isCancelled ? '<span class="badge bg-danger ms-1">Dicoret</span>' : '';
-
-        itemsChecklistHtml +=
-          '<div class="d-flex flex-column border rounded p-2 mb-2 bg-white shadow-sm" id="trx_item_row_' + i + '">' +
-            '<div class="d-flex justify-content-between align-items-center mb-1">' +
-              '<div class="form-check mb-0">' +
-                '<input class="form-check-input" type="checkbox" id="trx_chk_' + i + '" ' + checkedAttr + ' onchange="toggleTrxItemCoret(' + i + ')">' +
-                '<label class="form-check-label small ' + strikeClass + '" id="trx_lbl_' + i + '" for="trx_chk_' + i + '">' +
-                  escapeHtmlSafe(biayaObj.nama) + ' ' + badgeBatal +
-                '</label>' +
-              '</div>' +
-              '<button type="button" class="btn btn-xs ' + (biayaObj.isCancelled ? 'btn-outline-success' : 'btn-outline-danger') + ' py-0 px-2" style="font-size:0.7rem;" onclick="toggleButtonCoret(' + i + ')">' +
-                '<i class="fa-solid ' + (biayaObj.isCancelled ? 'fa-rotate-left' : 'fa-strikethrough') + ' me-1"></i>' + (biayaObj.isCancelled ? 'Pulihkan' : 'Coret') +
-              '</button>' +
-            '</div>' +
-            '<div class="d-flex align-items-center justify-content-between gap-2 mt-1">' +
-              '<div class="small text-muted" id="trx_old_nom_' + i + '" style="font-size:0.72rem;">Nominal Awal: <b>' + formatRupiah(biayaObj.nominalAwal) + '</b></div>' +
-              '<div class="input-group input-group-sm" style="max-width: 175px;">' +
-                '<span class="input-group-text bg-light">Rp</span>' +
-                '<input type="text" class="form-control fw-bold text-primary text-end" id="trx_nom_input_' + i + '" value="' + new Intl.NumberFormat('id-ID').format(biayaObj.nominalSaatIni) + '" ' + disabledInput + ' oninput="onEditTrxItemNominal(' + i + ', this)">' +
-              '</div>' +
-            '</div>' +
-          '</div>';
-      });
-    } else {
-      itemsChecklistHtml =
-        '<div class="alert alert-warning py-2 px-3 small mb-0">' +
-          '<i class="fa-solid fa-shield-halved me-1"></i> Uraian biaya pada baris ini berupa teks catatan tanpa format nominal per-item <code>(Rp ...)</code>. Mode revisi otomatis dikunci agar <b>Total Biaya (' + formatRupiah(item.nominal) + ')</b> tetap aman dan tidak berubah menjadi Rp 0.' +
-        '</div>';
-    }
-
-    let toggleRevisiHtml = activeTrxHasValidNominals
-      ? '<div class="form-check form-switch mb-2">' +
-          '<input class="form-check-input" type="checkbox" id="swalTrxEnableRevisi" onchange="toggleModeRevisiTrx(this.checked)">' +
-          '<label class="form-check-label small fw-bold text-navy" for="swalTrxEnableRevisi">Aktifkan Mode Revisi / Coret Rincian Biaya</label>' +
-          '<small class="d-block text-muted" style="font-size:0.7rem;">Biarkan OFF jika hanya ingin melimpahkan dana tanpa mengubah Total Biaya di Spreadsheet.</small>' +
-        '</div>' +
-        '<div id="boxRevisiTrxItems" class="d-none">' +
-          '<div class="p-2 bg-light rounded border" style="max-height: 200px; overflow-y: auto;">' + itemsChecklistHtml + '</div>' +
-          '<div class="d-flex justify-content-between align-items-center mt-1 px-1">' +
-            '<small class="text-muted">Total Biaya Setelah Revisi/Coret:</small>' +
-            '<strong class="text-navy small" id="swalTrxTotalRevisiDisplay">' + formatRupiah(item.nominal) + '</strong>' +
-          '</div>' +
-        '</div>'
-      : itemsChecklistHtml;
+    let uraianAwal = (item.uraianBiaya && item.uraianBiaya !== '-') ? item.uraianBiaya : '';
 
     Swal.fire({
       title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-money-bill-transfer text-success me-2"></i>Monitor &amp; Transaksikan Pelimpahan</div>',
-      width: '640px',
+      width: '650px',
       html:
         '<div class="text-start fs-6">' +
-          '<div class="p-2 bg-light rounded mb-3 border">' +
+          '<div class="p-2 px-3 bg-light rounded mb-3 border">' +
             '<div class="d-flex justify-content-between small">' +
               '<span class="text-muted">Debitur: <b class="text-navy">' + escapeHtmlSafe(item.namaDebitur) + '</b></span>' +
               '<span class="text-muted">Notaris: <b>' + escapeHtmlSafe(item.sheetName) + '</b></span>' +
             '</div>' +
             '<hr class="my-1">' +
-            '<div class="d-flex justify-content-between small"><span class="text-muted">Total Biaya Akad (Terkunci Aman):</span><b class="text-navy" id="swalTrxTotalDisplay">' + formatRupiah(item.nominal) + '</b></div>' +
+            '<div class="d-flex justify-content-between align-items-center small py-1">' +
+              '<span class="text-muted">Total Biaya Awal (Kolom F - Terkunci):</span>' +
+              '<div class="d-flex align-items-center gap-2">' +
+                '<b class="text-navy" id="swalTrxTotalDisplay">' + formatRupiah(item.nominal) + '</b>' +
+                '<button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2 fw-semibold" style="font-size:0.7rem;" id="btnToggleUbahKolomF" onclick="togglePanelUbahKolomF()">' +
+                  '<i class="fa-solid fa-pen-to-square me-1"></i>Ubah Kolom F' +
+                '</button>' +
+              '</div>' +
+            '</div>' +
             '<div class="d-flex justify-content-between small"><span class="text-muted">Sudah Ditransaksikan:</span><b class="text-success">' + formatRupiah(item.nominalDitransaksikan) + '</b></div>' +
             '<div class="d-flex justify-content-between small"><span class="text-muted">Sisa Maksimal Pelimpahan:</span><b class="text-danger" id="swalTrxSisaDisplay">' + formatRupiah(item.sisaNominal) + '</b></div>' +
           '</div>' +
 
-          '<div class="mb-3 p-2 border rounded bg-white">' + toggleRevisiHtml + '</div>' +
+          // PANEL UBAH KOLOM F (TERSEMBUNYI SECARA DEFAULT - WAJIB KONFIRMASI + PIN)
+          '<div id="panelUbahKolomF" class="d-none mb-3 p-3 border border-warning rounded bg-warning-subtle">' +
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+              '<div class="fw-bold text-dark small"><i class="fa-solid fa-triangle-exclamation text-danger me-1"></i>Ubah Total Biaya Awal (Kolom F)</div>' +
+              '<button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.7rem;" onclick="batalPanelUbahKolomF()">Batal Ubah F</button>' +
+            '</div>' +
+            '<div class="small text-dark mb-2" style="font-size:0.74rem;">Perubahan ini akan mengganti <b>Total Biaya Awal di Kolom F</b>. Wajib menyesuaikan <b>Uraian Biaya (Kolom D)</b> di bawah dan memasukkan <b>PIN Konfirmasi</b>.</div>' +
+            '<div class="input-group input-group-sm mb-2">' +
+              '<span class="input-group-text bg-white fw-bold">Rp</span>' +
+              '<input id="swalTrxKolomFBaru" type="text" inputmode="numeric" class="form-control fw-bold text-danger" value="' + new Intl.NumberFormat('id-ID').format(item.nominal || 0) + '" oninput="onInputUbahKolomF(this)">' +
+            '</div>' +
+            '<div class="form-check mb-0">' +
+              '<input class="form-check-input" type="checkbox" id="swalTrxKonfirmUbahF">' +
+              '<label class="form-check-label small fw-semibold text-dark" for="swalTrxKonfirmUbahF" style="font-size:0.75rem;">Saya yakin ingin mengubah Total Biaya Awal (Kolom F) dan sudah menyesuaikan Uraian (Kolom D).</label>' +
+            '</div>' +
+          '</div>' +
+
+          // KOLOM D (URAIAN BIAYA) LANGSUNG BISA DIEDIT TANPA MENYENTUH KOLOM F
+          '<div class="mb-3 p-2 px-3 border rounded bg-white">' +
+            '<div class="d-flex justify-content-between align-items-center mb-1">' +
+              '<label class="fw-bold small text-navy mb-0"><i class="fa-solid fa-file-lines me-1 text-primary"></i>Uraian Biaya (Kolom D — Boleh Diedit):</label>' +
+              '<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;" id="badgeModeKolomF">Kolom F Tetap Aman</span>' +
+            '</div>' +
+            '<textarea id="swalTrxUraianColD" class="form-control form-control-sm" rows="3" placeholder="Contoh: [BATAL] BY HT, trx (bayar pajak jual beli)...">' + escapeHtmlSafe(uraianAwal) + '</textarea>' +
+            '<small class="text-muted d-block mt-1" style="font-size:0.69rem;">Edit teks di sini (misal coret <code>[BATAL]</code> atau tambah keterangan) hanya mengubah <b>Kolom D</b>. Kolom F tidak akan tergantikan.</small>' +
+          '</div>' +
 
           '<div class="mb-2">' +
             '<div class="d-flex justify-content-between align-items-center mb-1">' +
@@ -1009,7 +1047,7 @@
                 '<i class="fa-solid fa-print me-1"></i>Cetak Lampiran Nominal' +
               '</button>' +
             '</div>' +
-            '<input id="swalTrxNominal" type="text" class="form-control form-control-lg fw-bold text-success" value="' + new Intl.NumberFormat('id-ID').format(item.sisaNominal || 0) + '" oninput="onInputNominalPelimpahan(this)">' +
+            '<input id="swalTrxNominal" type="text" inputmode="numeric" class="form-control form-control-lg fw-bold text-success" value="' + new Intl.NumberFormat('id-ID').format(item.sisaNominal || 0) + '" oninput="onInputNominalPelimpahan(this)">' +
             '<div class="d-flex justify-content-between small mt-1 px-1">' +
               '<span class="text-muted" id="swalTrxTerbilangPreview" style="font-size:0.72rem; font-style:italic;">' + escapeHtmlSafe(terbilangRupiahClient(item.sisaNominal || 0)) + '</span>' +
               '<span class="fw-bold text-primary text-nowrap ms-2" id="swalTrxSisaAfterPreview" style="font-size:0.75rem;">Sisa nanti: Rp 0</span>' +
@@ -1055,6 +1093,7 @@
         }
         let pin = document.getElementById('swalTrxPIN').value;
         let noteTambahan = document.getElementById('swalTrxNoteTambahan') ? document.getElementById('swalTrxNoteTambahan').value.trim() : '';
+        let uraianColD = document.getElementById('swalTrxUraianColD') ? document.getElementById('swalTrxUraianColD').value.trim() : '';
         let nominalInput = getUnformattedNumber(document.getElementById('swalTrxNominal').value);
 
         if (nominalInput <= 0) {
@@ -1062,7 +1101,31 @@
           return false;
         }
 
-        let totalFinal = getCurrentActiveTotalBiaya();
+        let isUbahF = (window._trxUbahKolomFAktif === true);
+        let totalFinal = item.nominal || 0;
+
+        if (isUbahF) {
+          let konfirmF = document.getElementById('swalTrxKonfirmUbahF') ? document.getElementById('swalTrxKonfirmUbahF').checked : false;
+          let kolomFBaruVal = getUnformattedNumber(document.getElementById('swalTrxKolomFBaru') ? document.getElementById('swalTrxKolomFBaru').value : '');
+          if (kolomFBaruVal <= 0) {
+            Swal.showValidationMessage('Total Biaya Baru (Kolom F) harus lebih dari Rp 0!');
+            return false;
+          }
+          if (kolomFBaruVal < activeTrxSudahDibayar) {
+            Swal.showValidationMessage('Total Biaya Baru (Kolom F) tidak boleh lebih kecil dari saldo yang sudah ditransaksikan (' + formatRupiah(activeTrxSudahDibayar) + ')!');
+            return false;
+          }
+          if (!uraianColD) {
+            Swal.showValidationMessage('Saat mengubah Kolom F, Uraian Biaya (Kolom D) wajib diisi / disesuaikan!');
+            return false;
+          }
+          if (!konfirmF) {
+            Swal.showValidationMessage('Centang kotak konfirmasi perubahan Total Biaya Awal (Kolom F) terlebih dahulu!');
+            return false;
+          }
+          totalFinal = kolomFBaruVal;
+        }
+
         let sisaMaks = Math.max(totalFinal - activeTrxSudahDibayar, 0);
 
         if (nominalInput > sisaMaks) {
@@ -1071,29 +1134,23 @@
         }
 
         if (!pin) {
-          Swal.showValidationMessage('PIN Konfirmasi wajib diisi!');
+          Swal.showValidationMessage('PIN Konfirmasi wajib diisi (Default: 1234)!');
           return false;
         }
 
         let payload = {
           id: id,
           nominalTransaksikan: nominalInput,
-          isRevisiTotal: activeTrxIsRevisiMode && activeTrxHasValidNominals,
+          isUbahKolomF: isUbahF,
+          konfirmasiUbahKolomF: isUbahF,
+          totalBiayaBaru: isUbahF ? totalFinal : undefined,
+          uraianBiayaBaru: uraianColD,
           catatanTambahan: noteTambahan,
           pin: pin,
           kirimEmail: isKirimEmail,
-          emailNotaris: emailNotaris
+          emailNotaris: emailNotaris,
+          emailTambahan: emailTambahan
         };
-
-        if (payload.isRevisiTotal) {
-          let uraianObj = buildRevisiUraianPayload();
-          if (uraianObj.totalRevisiBiaya <= 0) {
-            Swal.showValidationMessage('Total biaya hasil revisi tidak boleh Rp 0!');
-            return false;
-          }
-          payload.uraianBiayaBaru = uraianObj.uraianStr;
-          payload.totalBiayaBaru = uraianObj.totalRevisiBiaya;
-        }
 
         return payload;
       }

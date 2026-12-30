@@ -798,16 +798,34 @@ function prosesTransaksikanDana(payload, userEmail) {
       return { success: false, pesan: "Nominal pelimpahan harus lebih dari Rp 0!" };
     }
 
-    // PROTEKSI UTAMA: Total biaya & uraian HANYA berubah jika user AKTIFKAN mode revisi
-    var isRevisiAktif = payload.isRevisiTotal === true;
+    // PROTEKSI UTAMA:
+    // - Kolom D (Uraian) boleh diedit kapan saja saat pelimpahan tanpa menyentuh Kolom F.
+    // - Kolom F (Total Biaya Awal) TERKUNCI & HANYA berubah jika user secara eksplisit
+    //   mengonfirmasi perubahan Kolom F (isUbahKolomF === true && konfirmasiUbahKolomF === true)
+    //   dengan PIN valid serta menyesuaikan Kolom D (Uraian).
+    var isUbahKolomF = (payload.isUbahKolomF === true || payload.isRevisiTotal === true);
     var nominalTotalBaru = nominalTotalLama;
+    var uraianBaruInput = (typeof payload.uraianBiayaBaru === 'string') ? payload.uraianBiayaBaru.trim() : "";
+    var isUraianBerubah = (uraianBaruInput !== "" && uraianBaruInput !== uraianLama);
 
-    if (isRevisiAktif) {
+    if (isUbahKolomF) {
+      if (payload.isUbahKolomF === true && payload.konfirmasiUbahKolomF !== true) {
+        return {
+          success: false,
+          pesan: "Perubahan Total Biaya (Kolom F) wajib dicentang konfirmasinya terlebih dahulu."
+        };
+      }
       var kandidatTotal = parseNominalAman(payload.totalBiayaBaru);
       if (kandidatTotal <= 0) {
         return {
           success: false,
-          pesan: "Revisi ditolak: Total biaya baru menjadi Rp 0. Untuk keamanan balance, matikan Mode Revisi jika tidak bermaksud mengubah total biaya."
+          pesan: "Perubahan Kolom F ditolak: Total Biaya Awal tidak boleh Rp 0 atau kosong."
+        };
+      }
+      if (!uraianBaruInput) {
+        return {
+          success: false,
+          pesan: "Saat mengubah Total Biaya (Kolom F), Uraian Biaya (Kolom D) wajib disesuaikan dan tidak boleh kosong."
         };
       }
       nominalTotalBaru = kandidatTotal;
@@ -837,11 +855,11 @@ function prosesTransaksikanDana(payload, userEmail) {
     detailLogParts.push("[" + tglSekarangStr + "] Trx " + formatRpServer(nominalInputBaru) + " oleh " + (userEmail || "User") + " (Debitur: " + namaDebitur + ")");
     detailLogParts.push("Sisa: " + formatRpServer(sisaSisa));
 
-    if (isRevisiAktif && nominalTotalBaru !== nominalTotalLama) {
-      detailLogParts.push("Revisi Total Biaya: " + formatRpServer(nominalTotalLama) + " -> " + formatRpServer(nominalTotalBaru));
+    if (isUbahKolomF && nominalTotalBaru !== nominalTotalLama) {
+      detailLogParts.push("UBAH KOLOM F (Total Biaya Awal): " + formatRpServer(nominalTotalLama) + " -> " + formatRpServer(nominalTotalBaru));
     }
-    if (isRevisiAktif && payload.uraianBiayaBaru) {
-      detailLogParts.push("Rincian Revisi: " + payload.uraianBiayaBaru);
+    if (isUraianBerubah) {
+      detailLogParts.push("Update Uraian (Kolom D): " + uraianBaruInput);
     }
     if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
       detailLogParts.push("Note Pelimpahan: " + payload.catatanTambahan.trim());
@@ -849,14 +867,13 @@ function prosesTransaksikanDana(payload, userEmail) {
 
     var logBaru = (logLama ? logLama + "\n" : "") + detailLogParts.join(" | ");
 
-    // Update Kolom D & F HANYA jika Mode Revisi benar-benar diaktifkan
-    if (isRevisiAktif) {
-      if (payload.uraianBiayaBaru) {
-        sheet.getRange(rowIndex, 4).setValue(payload.uraianBiayaBaru);
-      }
-      if (nominalTotalBaru !== nominalTotalLama) {
-        sheet.getRange(rowIndex, 6).setValue(nominalTotalBaru).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
-      }
+    // Update Kolom D (Uraian) jika diedit user (Kolom F tetap aman tidak disentuh)
+    if (isUraianBerubah) {
+      sheet.getRange(rowIndex, 4).setValue(uraianBaruInput);
+    }
+    // Update Kolom F HANYA jika user secara eksplisit mengonfirmasi perubahan Total Biaya (PIN terverifikasi)
+    if (isUbahKolomF && nominalTotalBaru !== nominalTotalLama) {
+      sheet.getRange(rowIndex, 6).setValue(nominalTotalBaru).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
     }
 
     // Update hanya kolom transaksi: H (tgl pelimpahan), I (status), J (audit log), M (total ditransaksikan)
@@ -877,7 +894,7 @@ function prosesTransaksikanDana(payload, userEmail) {
             sheetName: parsed.sheetName,
             nominalTotal: nominalTotalBaru
           };
-          var uraianEmail = (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama;
+          var uraianEmail = isUraianBerubah ? uraianBaruInput : uraianLama;
           if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
             uraianEmail += (uraianEmail ? " | Note: " : "Note: ") + payload.catatanTambahan.trim();
           }
@@ -909,7 +926,7 @@ function prosesTransaksikanDana(payload, userEmail) {
         skimKredit: skimKredit,
         plafon: plafon,
         tglAkad: tglAkadIso,
-        uraianBiaya: (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama,
+        uraianBiaya: isUraianBerubah ? uraianBaruInput : uraianLama,
         nominalTrx: nominalInputBaru,
         nominalSebelum: nominalSblm,
         nominalTotal: nominalTotalBaru,
