@@ -1,0 +1,271 @@
+<!-- ==========================================
+// FILE: CSS.html
+// 1. Feature: Theme Root Variables & Color Palette
+// 2. Feature: Custom Buttons & High-Contrast Form Inputs
+// 3. Feature: Modern Card KPI, Biaya Card Checklist
+// 4. Feature: Custom Scrollable Mobile Tab Pills
+// 5. Feature: Responsive Kalkulator Layout & Sticky Box
+// 6. Feature: Watermark Branding & Receipt Output Styling
+// ========================================== -->
+
+<style>
+  :root {
+    --app-navy: #1F3864;
+    --app-navy-hover: #152747;
+    --app-red: #D12026;
+    --app-bg: #F4F6F9;
+    --text-dark: #0f172a;
+    --text-muted-dark: #475569;
+  }
+
+  body {
+    background-color: var(--app-bg);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Warna & Kelas Navy Utama */
+  .bg-navy, .navbar-app, .table-navy {
+    background-color: var(--app-navy) !important;
+    color: white !important;
+  }
+  .text-navy { color: var(--app-navy) !important; }
+
+  /* Tombol Navy */
+  .btn-navy {
+    background-color: var(--app-navy) !important;
+    color: #ffffff !important;
+    border: none !important;
+    transition: all 0.2s ease-in-out;
+  }
+  .btn-navy:hover {
+    background-color: var(--app-navy-hover) !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(31, 56, 100, 0.3) !important;
+  }
+
+  /* Navbar Mobile */
+  .navbar-app {
+    padding: 0.75rem 1rem !important;
+  }
+  .brand-logo-circle {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--app-red) 0%, #b0181d 100%);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: white;
+    box-shadow: 0 4px 12px rgba(209, 32, 38, 0.35);
+  }
+
+  /* Login Card Sharp & High Contrast */
+  .login-card {
+    background-color: #ffffff !important;
+    border-radius: 16px !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05) !important;
+  }
+
+  /* Kontras Input & Label Login */
+  .form-label {
+    color: var(--text-dark) !important;
+    font-weight: 700 !important;
+    font-size: 0.88rem;
+  }
+
+  .input-group-text {
+    background-color: #f1f5f9 !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-end: none !important;
+    color: var(--app-navy) !important;
+    font-size: 1.1rem;
+  }
+
+  .form-control {
+    border: 1.5px solid #cbd5e1 !important;
+    color: var(--text-dark) !important;
+    font-weight: 600;
+  }
+
+  .form-control:focus {
+    border-color: var(--app-navy) !important;
+    box-shadow: 0 0 0 3.5px rgba(31, 56, 100, 0.15) !important;
+  }
+
+  .form-control::placeholder {
+    color: #94a3b8 !important;
+    font-weight: 400;
+  }
+
+  /* KPI Cards Modern */
+  .card-kpi {
+    border: 1px solid #e2e8f0 !important;
+    border-left: 5px solid var(--app-navy) !important;
+    border-radius: 12px !important;
+    background-color: #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1) !important;
+  }
+
+  /* Kartu Pilihan Biaya Notaris */
+  .biaya-card {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #ffffff;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    user-select: none;
+    height: 100%;
+  }
+  .biaya-card:hover {
+    border-color: #3b82f6;
+    background-color: #f8fafc;
+  }
+  .biaya-card.active-biaya {
+    border: 2px solid #0d6efd !important;
+    background-color: #f0f6ff !important;
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.15);
+  }
+
+  /* Nav Pills / Tabs Mobile Scrollable */
+  .custom-pills-container {
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .custom-pills .nav-link {
+    color: var(--app-navy);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+  .custom-pills .nav-link.active {
+    background-color: var(--app-navy) !important;
+    color: white !important;
+  }
+
+  /* Sections */
+  .page-section { display: none; }
+  .page-section.active { display: block; }
+
+  /* Table Custom Responsive */
+  .table-responsive-custom {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 8px;
+  }
+  .table-responsive-custom table {
+    min-width: 900px;
+  }
+
+  /* Status Badges */
+  .badge-penampungan { background-color: #fff3cd; color: #856404; font-weight: 600; }
+  .badge-ditransaksikan { background-color: #d4edda; color: #155724; font-weight: 600; }
+  .badge-selesai { background-color: #d1e7dd; color: #0f5132; }
+  .badge-progress { background-color: #cce5ff; color: #004085; }
+
+  /* Style Tombol Simpan Keren */
+  .btn-gradient-simpan {
+    background: linear-gradient(135deg, #1f3864 0%, #0d6efd 50%, #0dcaf0 100%);
+    color: #ffffff !important;
+    border: none;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    box-shadow: 0 4px 15px rgba(13, 110, 253, 0.35);
+  }
+  .btn-gradient-simpan:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 8px 25px rgba(13, 202, 240, 0.5);
+    background: linear-gradient(135deg, #162a4d 0%, #0b5ed7 50%, #0bacce 100%);
+  }
+  .btn-gradient-simpan:active {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  /* Sembunyikan Tombol Setting Tarif & Tiering Khusus di Halaman Login */
+  #box-login-hitung button[onclick*="modalPengaturanTarifNotaris"],
+  #box-login-hitung .btn-setting-tarif {
+    display: none !important;
+  }
+
+  /* Sembunyikan Tombol "Terapkan Hasil" Khusus di Halaman Login */
+  #box-login-hitung button[onclick*="terapkanHasilKeFormInput"],
+  #box-login-hitung .btn-terapkan-form {
+    display: none !important;
+  }
+
+  /* Kartu Simulasi & Ringkasan Hasil */
+  .calc-card-container {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    box-shadow: 0 4px 15px rgba(15, 23, 42, 0.05);
+  }
+
+  .calc-summary-box {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+  }
+
+  /* Sticky Summary Box khusus layar Laptop/Desktop */
+  @media (min-width: 992px) {
+    .sticky-calc-summary {
+      position: sticky;
+      top: 1rem;
+      z-index: 5;
+    }
+  }
+
+  /* Penyesuaian Tombol & Layout di Layar Smartphone (HP) */
+  @media (max-width: 767.98px) {
+    .calc-action-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    
+    .calc-action-buttons .btn {
+      width: 100% !important;
+      margin: 0 !important;
+    }
+  }
+
+  /* ELEGANT BRANDING WATERMARK */
+  .badge-branding {
+    background-color: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 6px 18px !important;
+    border-radius: 50rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+    font-size: 0.78rem !important;
+    color: #64748b !important;
+    transition: all 0.25s ease-in-out;
+  }
+
+  .badge-branding:hover {
+    border-color: #cbd5e1 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  .badge-branding-struik {
+    background-color: #f8fafc;
+    border-top: 1px dashed #cbd5e1;
+    padding: 10px 12px;
+    margin-top: 12px;
+    border-radius: 0 0 10px 10px;
+    text-align: center;
+  }
+</style>

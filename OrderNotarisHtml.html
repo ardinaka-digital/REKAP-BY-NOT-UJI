@@ -1,0 +1,751 @@
+<!-- ==========================================
+// ORDER NOTARIS HTML
+// 1. Feature: Auto-Register Agenda & Nomor Surat SPPK & SRTO ke Google Sheets
+// 2. Feature: Auto-Fill Data & Alamat Kantor Notaris Target (Devi, Dwie, Juli)
+// 3. Feature: Data Debitur, Pasangan, & Detail Kredit Syarat SPPK
+// 4. Feature: Form Rincian Biaya Realisasi Dinamis (Tambah / Edit / Hapus)
+// 5. Feature: Dynamic Rincian Pekerjaan Order Notaris
+// 6. Feature: Multi-Agunan & Order Perikatan HT Menyatu Per Agunan
+// 7. Feature: Auto Generator & Direct Download 2 File Word (.docx) SPPK & SRTO
+// ========================================== -->
+
+<div class="card shadow-sm border-0 p-3 p-md-4 bg-white rounded-3">
+  
+  <!-- HEADER MODUL -->
+  <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-wrap gap-2">
+    <div class="d-flex align-items-center">
+      <div class="brand-logo-circle me-2 bg-navy text-white"><i class="fa-solid fa-file-contract"></i></div>
+      <div>
+        <h5 class="fw-bold text-navy mb-0">Order Notaris & Generator SPPK</h5>
+        <p class="text-muted small mb-0">Input data 1x untuk Register Surat, SPPK, & Surat Order Notaris (.docx Word)</p>
+      </div>
+    </div>
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-3 py-2 rounded-pill">
+      <i class="fa-solid fa-link me-1"></i>Auto Register Sheets
+    </span>
+  </div>
+
+  <form id="formOrderNotarisSppk" onsubmit="reviewOrderSebelumSubmit(event)">
+    
+    <!-- 1. HEADER & REGISTRASI -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <h6 class="fw-bold text-navy small mb-3"><i class="fa-solid fa-building-columns me-2 text-primary"></i>1. Header & Data Registrasi Bank</h6>
+      <div class="row g-3">
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-semibold small mb-1">Skim Kredit <span class="text-danger">*</span></label>
+          <select class="form-select form-select-sm fw-bold" id="orderSkimKredit" onchange="toggleCustomSkimInput(this.value)" required>
+            <option value="">-- Pilih Skim Kredit --</option>
+            <option value="KUR">KUR</option>
+            <option value="Jatim Mikro">Jatim Mikro</option>
+            <option value="Jatim Ritel RC">Jatim Ritel RC</option>
+            <option value="KMG Kopkar JMS Bersama">KMG Kopkar JMS Bersama</option>
+            <option value="KMG">KMG</option>
+            <option value="KKBP">KKBP</option>
+            <option value="KKB">KKB</option>
+            <option value="KPR">KPR</option>
+            <option value="KMK">KMK (Kredit Modal Kerja)</option>
+            <option value="KI">KI (Kredit Investasi)</option>
+            <option value="CUSTOM">-- Lainnya (Input Manual...) --</option>
+          </select>
+          <input type="text" class="form-control form-control-sm mt-1 d-none" id="orderSkimKreditCustom" placeholder="Masukkan Skim Kredit Manual...">
+        </div>
+
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-semibold small mb-1">Notaris Target <span class="text-danger">*</span></label>
+          <select class="form-select form-select-sm fw-bold text-navy" id="orderNotarisTarget" onchange="autoFillAlamatNotaris(this.value)" required>
+            <option value="">-- Pilih Notaris Target --</option>
+            <option value="DEVI ANANJI">DEVI ANANJI, SH, M.Kn</option>
+            <option value="DWIE PONNY S">DWIE PONNY SULISTIYAN, SH, M.Kn</option>
+            <option value="JULI CRISTIE">JULI CRISTIE, SH, M.Kn</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-semibold small mb-1">Kota Notaris</label>
+          <input type="text" class="form-control form-control-sm" id="orderKotaNotaris" value="Batam" placeholder="Kota Kantor Notaris">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label fw-semibold small mb-1">Alamat Notaris Target (Dapat Di-edit)</label>
+          <input type="text" class="form-control form-control-sm" id="orderAlamatNotaris" placeholder="Jl. Alamat Lengkap Notaris...">
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. DATA DEBITUR & PASANGAN -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <h6 class="fw-bold text-navy small mb-3"><i class="fa-solid fa-user-check me-2 text-primary"></i>2. Data Debitur & Pasangan</h6>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Nama Lengkap Debitur <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm fw-bold" id="orderNamaDebitur" placeholder="Nama Sesuai KTP" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Status Pernikahan <span class="text-danger">*</span></label>
+          <select class="form-select form-select-sm" id="orderStatusPernikahan" onchange="togglePasanganField(this.value)" required>
+            <option value="Menikah">Menikah</option>
+            <option value="Belum Menikah">Belum Menikah</option>
+            <option value="Duda / Janda">Duda / Janda</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Alamat Debitur (Sesuai KTP)</label>
+          <textarea class="form-control form-control-sm" id="orderAlamatDebitur" rows="2" placeholder="Alamat lengkap debitur..."></textarea>
+        </div>
+
+        <div class="col-12 col-md-6" id="boxNamaPasangan">
+          <label class="form-label fw-semibold small mb-1">Nama Pasangan (Suami / Istri)</label>
+          <input type="text" class="form-control form-control-sm" id="orderNamaPasangan" placeholder="Nama Pasangan Sesuai KTP">
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. DETAIL KREDIT & BIAYA (SPPK) -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <h6 class="fw-bold text-navy small mb-3"><i class="fa-solid fa-calculator me-2 text-primary"></i>3. Detail Kredit & Biaya (Syarat SPPK)</h6>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Perihal Surat SPPK</label>
+          <input type="text" class="form-control form-control-sm" id="orderPerihalSppk" value="Surat Penawaran Putusan Kredit (SPPK)">
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Tanggal Surat Permohonan Debitur <span class="text-danger">*</span></label>
+          <input type="date" class="form-control form-control-sm" id="orderTglPermohonan" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Plafond Kredit (Rp) <span class="text-danger">*</span></label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white fw-bold">Rp</span>
+            <input type="text" class="form-control form-control-sm fw-bold text-success fs-6" id="orderPlafondKredit" placeholder="0" oninput="formatOrderNumberInput(this); updateLiveTerbilang(this.value);" required>
+          </div>
+          <small class="text-muted d-block mt-1 fst-italic" style="font-size: 0.75rem;" id="txtLiveTerbilang">Terbilang: Zero Rupiah</small>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Tujuan Penggunaan Kredit</label>
+          <input type="text" class="form-control form-control-sm" id="orderTujuanKredit" placeholder="Contoh: Tambahan Modal Kerja Usaha Perdagangan">
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold small mb-1">Jangka Waktu (Tahun)</label>
+          <input type="number" class="form-control form-control-sm" id="orderJangkaTahun" value="1" min="0">
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold small mb-1">Jangka Waktu (Bulan)</label>
+          <input type="number" class="form-control form-control-sm" id="orderJangkaBulan" value="12" min="0">
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold small mb-1">Suku Bunga Annuitas (%)</label>
+          <input type="text" class="form-control form-control-sm" id="orderBungaAnnuitas" placeholder="e.g. 11%">
+        </div>
+
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold small mb-1">Suku Bunga Flat (%)</label>
+          <input type="text" class="form-control form-control-sm" id="orderBungaFlat" placeholder="e.g. 6%">
+        </div>
+
+        <!-- RINCIAN BIAYA REALISASI DINAMIS -->
+        <div class="col-12 border-top pt-2 mt-2">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold text-navy small"><i class="fa-solid fa-receipt me-1"></i> Rincian Biaya Realisasi (Dinamis):</span>
+            <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-bold small" onclick="tambahRowBiayaForm()">
+              <i class="fa-solid fa-plus me-1"></i>Tambah Biaya
+            </button>
+          </div>
+
+          <div id="wrapperBiayaList" class="d-flex flex-column gap-2">
+            <!-- DEFAULT BIAYA ROWS -->
+            <div class="row g-2 align-items-center biaya-item-row" id="biaya_row_1">
+              <div class="col-5 col-md-5">
+                <input type="text" class="form-control form-control-sm biaya-nama" value="Biaya Provisi" placeholder="Nama Biaya">
+              </div>
+              <div class="col-5 col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white">Rp</span>
+                  <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+                </div>
+              </div>
+              <div class="col-2 col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('biaya_row_1')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center biaya-item-row" id="biaya_row_2">
+              <div class="col-5 col-md-5">
+                <input type="text" class="form-control form-control-sm biaya-nama" value="Biaya Administrasi" placeholder="Nama Biaya">
+              </div>
+              <div class="col-5 col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white">Rp</span>
+                  <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+                </div>
+              </div>
+              <div class="col-2 col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('biaya_row_2')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center biaya-item-row" id="biaya_row_3">
+              <div class="col-5 col-md-5">
+                <input type="text" class="form-control form-control-sm biaya-nama" value="Biaya Notaris" placeholder="Nama Biaya">
+              </div>
+              <div class="col-5 col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white">Rp</span>
+                  <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+                </div>
+              </div>
+              <div class="col-2 col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('biaya_row_3')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center biaya-item-row" id="biaya_row_4">
+              <div class="col-5 col-md-5">
+                <input type="text" class="form-control form-control-sm biaya-nama" value="Biaya Asuransi" placeholder="Nama Biaya">
+              </div>
+              <div class="col-5 col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white">Rp</span>
+                  <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+                </div>
+              </div>
+              <div class="col-2 col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('biaya_row_4')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center biaya-item-row" id="biaya_row_5">
+              <div class="col-5 col-md-5">
+                <input type="text" class="form-control form-control-sm biaya-nama" value="Biaya Taksasi / Appraisal" placeholder="Nama Biaya">
+              </div>
+              <div class="col-5 col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white">Rp</span>
+                  <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+                </div>
+              </div>
+              <div class="col-2 col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('biaya_row_5')"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 4. RINCIAN PEKERJAAN ORDER NOTARIS (DINAMIS) -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy small mb-0"><i class="fa-solid fa-list-check me-2 text-primary"></i>4. Rincian Pekerjaan Order Notaris (Dinamis)</h6>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold small" onclick="tambahRowPekerjaanNotarisForm()">
+          <i class="fa-solid fa-plus me-1"></i>Tambah Pekerjaan
+        </button>
+      </div>
+
+      <div id="wrapperPekerjaanNotarisList" class="d-flex flex-column gap-2">
+        <!-- DEFAULT PEKERJAAN ITEM 1 -->
+        <div class="row g-2 align-items-center pekerjaan-notaris-row" id="pek_row_1">
+          <div class="col-10 col-md-11">
+            <input type="text" class="form-control form-control-sm pek-notaris-val" value="Legalisasi Perjanjian Kredit">
+          </div>
+          <div class="col-2 col-md-1 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('pek_row_1')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+        <!-- DEFAULT PEKERJAAN ITEM 2 -->
+        <div class="row g-2 align-items-center pekerjaan-notaris-row" id="pek_row_2">
+          <div class="col-10 col-md-11">
+            <input type="text" class="form-control form-control-sm pek-notaris-val" value="Pemasangan Hak Tanggungan (HT)">
+          </div>
+          <div class="col-2 col-md-1 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('pek_row_2')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+        <!-- DEFAULT PEKERJAAN ITEM 3 -->
+        <div class="row g-2 align-items-center pekerjaan-notaris-row" id="pek_row_3">
+          <div class="col-10 col-md-11">
+            <input type="text" class="form-control form-control-sm pek-notaris-val" value="Pengecekan Sertipikat, SKMH / Balik Nama PL">
+          </div>
+          <div class="col-2 col-md-1 text-end">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('pek_row_3')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. DATA AGUNAN & PERIKATAN HT (MENYATU PER AGUNAN) -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy small mb-0"><i class="fa-solid fa-shield-cat me-2 text-primary"></i>5. Data Agunan & Order Perikatan HT Per Agunan</h6>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold small" onclick="tambahRowAgunanForm()">
+          <i class="fa-solid fa-plus me-1"></i>Tambah Agunan
+        </button>
+      </div>
+
+      <div id="wrapperAgunanList" class="d-flex flex-column gap-3 mb-2">
+        <!-- AGUNAN ITEM #1 -->
+        <div class="card p-3 border bg-white rounded-3 agunan-item-row" id="agunan_row_1">
+          <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-1">
+            <span class="badge bg-navy text-white px-2 py-1" style="font-size: 0.75rem;">Agunan #1</span>
+          </div>
+          <div class="row g-2">
+            <div class="col-12 col-md-3">
+              <label class="form-label small fw-semibold mb-1">No. Sertipikat/NIB</label>
+              <input type="text" class="form-control form-control-sm agunan-sertifikat" placeholder="No. NIB / SHM / SHGB">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small fw-semibold mb-1">Atas Nama</label>
+              <input type="text" class="form-control form-control-sm agunan-atas-nama" placeholder="Atas Nama Sertipikat">
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label small fw-semibold mb-1">Lokasi Agunan</label>
+              <input type="text" class="form-control form-control-sm agunan-lokasi" placeholder="Lokasi / Kel. / Kec.">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small fw-semibold mb-1">Luas (m²)</label>
+              <input type="text" class="form-control form-control-sm agunan-luas" placeholder="Luas (m2)">
+            </div>
+
+            <!-- PERIKATAN HT PER AGUNAN -->
+            <div class="col-12 col-md-4 border-top pt-2 mt-1">
+              <label class="form-label small fw-semibold mb-1 text-primary">Order Perikatan HT</label>
+              <input type="text" class="form-control form-control-sm agunan-order-perikatan" value="APHT (Akta Pemberian Hak Tanggungan)" placeholder="APHT / SKMHT / dll">
+            </div>
+            <div class="col-12 col-md-4 border-top pt-2 mt-1">
+              <label class="form-label small fw-semibold mb-1 text-primary">Peringkat HT</label>
+              <select class="form-select form-select-sm agunan-peringkat-ht">
+                <option value="I (Pertama)">I (Pertama)</option>
+                <option value="II (Kedua)">II (Kedua)</option>
+                <option value="III (Ketiga)">III (Ketiga)</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-4 border-top pt-2 mt-1">
+              <label class="form-label small fw-semibold mb-1 text-primary">Nilai HT (Rp)</label>
+              <input type="text" class="form-control form-control-sm fw-bold text-primary agunan-nilai-ht" placeholder="0" oninput="formatOrderNumberInput(this)">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. PEJABAT PENANDATANGAN BANK -->
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+      <h6 class="fw-bold text-navy small mb-3"><i class="fa-solid fa-file-signature me-2 text-primary"></i>6. Pejabat Penandatangan Bank</h6>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Nama Pejabat 1 (Pemimpin Cabang / Pjs) <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm fw-bold" id="orderNamaPejabat1" placeholder="Nama Pejabat Pemimpin Cabang" required>
+          <input type="text" class="form-control form-control-sm mt-1" id="orderJabatanPejabat1" value="Pemimpin Cabang" placeholder="Jabatan Pejabat 1">
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold small mb-1">Nama Pejabat 2 (Penyelia Legal / Operasional) <span class="text-danger">*</span></label>
+          <input type="text" class="form-control form-control-sm fw-bold" id="orderNamaPejabat2" placeholder="Nama Pejabat Penyelia Admin & Legal" required>
+          <input type="text" class="form-control form-control-sm mt-1" id="orderJabatanPejabat2" value="Penyelia Admin Kredit & Legal" placeholder="Jabatan Pejabat 2">
+        </div>
+      </div>
+    </div>
+
+    <!-- TOMBOL SUBMIT -->
+    <div class="text-end mt-4">
+      <button type="submit" class="btn btn-navy btn-lg w-100 w-md-auto px-5 py-3 rounded-pill fw-bold fs-6 shadow">
+        <i class="fa-solid fa-paper-plane me-2"></i>Review & Register Surat (SPPK & SRTO)
+      </button>
+    </div>
+
+  </form>
+</div>
+
+<!-- SCRIPT LOGIC KHUSUS ORDER NOTARIS -->
+<script>
+  let agunanRowCounter = 1;
+  let biayaRowCounter = 5;
+  let pekerjaanRowCounter = 3;
+
+  function formatOrderNumberInput(el) {
+    let val = el.value.replace(/\D/g, '');
+    if (!val) {
+      el.value = '';
+      return;
+    }
+    el.value = new Intl.NumberFormat('id-ID').format(parseInt(val, 10));
+  }
+
+  function getUnformattedOrderNumber(val) {
+    if (!val) return 0;
+    return parseInt(val.toString().replace(/\D/g, ''), 10) || 0;
+  }
+
+  function toggleCustomSkimInput(val) {
+    let inpCustom = document.getElementById("orderSkimKreditCustom");
+    if (!inpCustom) return;
+    if (val === "CUSTOM") {
+      inpCustom.classList.remove("d-none");
+      inpCustom.required = true;
+    } else {
+      inpCustom.classList.add("d-none");
+      inpCustom.required = false;
+      inpCustom.value = "";
+    }
+  }
+
+  function autoFillAlamatNotaris(notarisNama) {
+    let elAlamat = document.getElementById("orderAlamatNotaris");
+    let elKota = document.getElementById("orderKotaNotaris");
+    if (!elAlamat) return;
+
+    if (notarisNama === "DWIE PONNY S" || notarisNama.includes("DWIE PONNY")) {
+      elAlamat.value = "Jl. Ahmad Yani / Jl. Alexandria No.9, Taman Baloi, Kec. Batam Kota, Kota Batam, Kepulauan Riau 29444";
+      if (elKota) elKota.value = "Batam";
+    } else if (notarisNama === "DEVI ANANJI" || notarisNama.includes("DEVI ANANJI")) {
+      elAlamat.value = "Komplek Raflesia Business Centre, JL. Engku Putri No.7 Blok F, Baloi Permai, Kec. Batam Kota, Kota Batam, Kepulauan Riau 29444";
+      if (elKota) elKota.value = "Batam";
+    } else if (notarisNama === "JULI CRISTIE" || notarisNama.includes("JULI CRISTIE")) {
+      elAlamat.value = "Jalan Komp. Rafflesia Blok B No.10, Teluk Tering, Kecamatan Batam Kota, Kota Batam, Kepulauan Riau 29444";
+      if (elKota) elKota.value = "Batam";
+    }
+  }
+
+  function togglePasanganField(statusVal) {
+    let box = document.getElementById("boxNamaPasangan");
+    let inp = document.getElementById("orderNamaPasangan");
+    if (!box || !inp) return;
+
+    if (statusVal === "Menikah") {
+      box.classList.remove("d-none");
+    } else {
+      box.classList.add("d-none");
+      inp.value = "";
+    }
+  }
+
+  function updateLiveTerbilang(valStr) {
+    let num = getUnformattedOrderNumber(valStr);
+    let elTxt = document.getElementById("txtLiveTerbilang");
+    if (elTxt) {
+      elTxt.innerText = "Terbilang: " + terbilangClientRupiah(num);
+    }
+  }
+
+  function terbilangClientAngka(nominal) {
+    var bilangan = Math.floor(Math.abs(nominal));
+    var angka = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+    var hasil = "";
+    
+    if (bilangan < 12) {
+      hasil = " " + angka[bilangan];
+    } else if (bilangan < 20) {
+      hasil = terbilangClientAngka(bilangan - 10) + " Belas";
+    } else if (bilangan < 100) {
+      hasil = terbilangClientAngka(Math.floor(bilangan / 10)) + " Puluh" + terbilangClientAngka(bilangan % 10);
+    } else if (bilangan < 200) {
+      hasil = " Seratus" + terbilangClientAngka(bilangan - 100);
+    } else if (bilangan < 1000) {
+      hasil = terbilangClientAngka(Math.floor(bilangan / 100)) + " Ratus" + terbilangClientAngka(bilangan % 100);
+    } else if (bilangan < 2000) {
+      hasil = " Seribu" + terbilangClientAngka(bilangan - 1000);
+    } else if (bilangan < 1000000) {
+      hasil = terbilangClientAngka(Math.floor(bilangan / 1000)) + " Ribu" + terbilangClientAngka(bilangan % 1000);
+    } else if (bilangan < 1000000000) {
+      hasil = terbilangClientAngka(Math.floor(bilangan / 1000000)) + " Juta" + terbilangClientAngka(Math.floor(bilangan % 1000000));
+    } else if (bilangan < 1000000000000) {
+      hasil = terbilangClientAngka(Math.floor(bilangan / 1000000000)) + " Milyar" + terbilangClientAngka(Math.floor(bilangan % 1000000000));
+    }
+    return hasil.trim();
+  }
+
+  function terbilangClientRupiah(nominal) {
+    if (!nominal || isNaN(nominal) || nominal === 0) return "Nol Rupiah";
+    return (terbilangClientAngka(nominal) + " Rupiah").replace(/\s+/g, ' ');
+  }
+
+  function tambahRowBiayaForm() {
+    biayaRowCounter++;
+    let idRow = "biaya_row_" + biayaRowCounter;
+    let wrapper = document.getElementById("wrapperBiayaList");
+
+    let html = `
+      <div class="row g-2 align-items-center biaya-item-row" id="${idRow}">
+        <div class="col-5 col-md-5">
+          <input type="text" class="form-control form-control-sm biaya-nama" placeholder="Nama Biaya Lainnya">
+        </div>
+        <div class="col-5 col-md-5">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white">Rp</span>
+            <input type="text" class="form-control form-control-sm biaya-nominal" placeholder="0" oninput="formatOrderNumberInput(this)">
+          </div>
+        </div>
+        <div class="col-2 col-md-2 text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('${idRow}')"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    `;
+    if (wrapper) wrapper.insertAdjacentHTML('beforeend', html);
+  }
+
+  function tambahRowPekerjaanNotarisForm() {
+    pekerjaanRowCounter++;
+    let idRow = "pek_row_" + pekerjaanRowCounter;
+    let wrapper = document.getElementById("wrapperPekerjaanNotarisList");
+
+    let html = `
+      <div class="row g-2 align-items-center pekerjaan-notaris-row" id="${idRow}">
+        <div class="col-10 col-md-11">
+          <input type="text" class="form-control form-control-sm pek-notaris-val" placeholder="Pekerjaan Notaris Tambahan...">
+        </div>
+        <div class="col-2 col-md-1 text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusRowDinamis('${idRow}')"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+    `;
+    if (wrapper) wrapper.insertAdjacentHTML('beforeend', html);
+  }
+
+  function tambahRowAgunanForm() {
+    agunanRowCounter++;
+    let idRow = "agunan_row_" + agunanRowCounter;
+    let wrapper = document.getElementById("wrapperAgunanList");
+
+    let html = `
+      <div class="card p-3 border bg-white rounded-3 agunan-item-row" id="${idRow}">
+        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-1">
+          <span class="badge bg-navy text-white px-2 py-1" style="font-size: 0.75rem;">Agunan #${agunanRowCounter}</span>
+          <button type="button" class="btn btn-xs text-danger p-0 fw-bold" onclick="hapusRowDinamis('${idRow}')">
+            <i class="fa-solid fa-circle-xmark fs-6"></i> Hapus Agunan
+          </button>
+        </div>
+        <div class="row g-2">
+          <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold mb-1">No. Sertipikat/NIB</label>
+            <input type="text" class="form-control form-control-sm agunan-sertifikat" placeholder="No. NIB / SHM / SHGB">
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold mb-1">Atas Nama</label>
+            <input type="text" class="form-control form-control-sm agunan-atas-nama" placeholder="Atas Nama Sertipikat">
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold mb-1">Lokasi Agunan</label>
+            <input type="text" class="form-control form-control-sm agunan-lokasi" placeholder="Lokasi / Kel. / Kec.">
+          </div>
+          <div class="col-12 col-md-2">
+            <label class="form-label small fw-semibold mb-1">Luas (m²)</label>
+            <input type="text" class="form-control form-control-sm agunan-luas" placeholder="Luas (m2)">
+          </div>
+
+          <!-- PERIKATAN HT PER AGUNAN -->
+          <div class="col-12 col-md-4 border-top pt-2 mt-1">
+            <label class="form-label small fw-semibold mb-1 text-primary">Order Perikatan HT</label>
+            <input type="text" class="form-control form-control-sm agunan-order-perikatan" value="APHT (Akta Pemberian Hak Tanggungan)" placeholder="APHT / SKMHT / dll">
+          </div>
+          <div class="col-12 col-md-4 border-top pt-2 mt-1">
+            <label class="form-label small fw-semibold mb-1 text-primary">Peringkat HT</label>
+            <select class="form-select form-select-sm agunan-peringkat-ht">
+              <option value="I (Pertama)">I (Pertama)</option>
+              <option value="II (Kedua)">II (Kedua)</option>
+              <option value="III (Ketiga)">III (Ketiga)</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4 border-top pt-2 mt-1">
+            <label class="form-label small fw-semibold mb-1 text-primary">Nilai HT (Rp)</label>
+            <input type="text" class="form-control form-control-sm fw-bold text-primary agunan-nilai-ht" placeholder="0" oninput="formatOrderNumberInput(this)">
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (wrapper) wrapper.insertAdjacentHTML('beforeend', html);
+  }
+
+  function hapusRowDinamis(rowId) {
+    let el = document.getElementById(rowId);
+    if (el) el.remove();
+  }
+
+  function reviewOrderSebelumSubmit(e) {
+    e.preventDefault();
+
+    let selectSkim = document.getElementById("orderSkimKredit").value;
+    let skimKredit = selectSkim === "CUSTOM" ? document.getElementById("orderSkimKreditCustom").value.trim() : selectSkim;
+
+    let notarisTarget = document.getElementById("orderNotarisTarget").value;
+    let namaDebitur = document.getElementById("orderNamaDebitur").value.trim();
+    let plafondNum = getUnformattedOrderNumber(document.getElementById("orderPlafondKredit").value);
+    let tglPermohonan = document.getElementById("orderTglPermohonan").value;
+    let pejabat1 = document.getElementById("orderNamaPejabat1").value.trim();
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Review Isian Registrasi Surat</div>',
+      html: `
+        <div class="text-start fs-6 p-1">
+          <div class="card border-0 bg-light rounded-3 p-3 mb-2 shadow-sm small">
+            <div class="row g-2">
+              <div class="col-6"><span class="text-muted d-block">Skim Kredit:</span><strong class="text-navy">${skimKredit}</strong></div>
+              <div class="col-6 text-end"><span class="text-muted d-block">Notaris Target:</span><strong class="text-primary">${notarisTarget}</strong></div>
+              <div class="col-12 border-top pt-2"><span class="text-muted d-block">Nama Debitur:</span><strong class="text-dark fs-6">${namaDebitur}</strong></div>
+              <div class="col-6 border-top pt-2"><span class="text-muted d-block">Plafond Kredit:</span><strong class="text-success">Rp ${new Intl.NumberFormat('id-ID').format(plafondNum)}</strong></div>
+              <div class="col-6 border-top pt-2 text-end"><span class="text-muted d-block">Tgl Permohonan:</span><strong>${tglPermohonan}</strong></div>
+              <div class="col-12 border-top pt-2"><span class="text-muted d-block">Pejabat Pemimpin:</span><strong>${pejabat1}</strong></div>
+            </div>
+          </div>
+          <p class="small text-muted mb-0 fst-italic">*Surat SPPK & SRTO akan terdaftar otomatis pada sheet "ADVIS SPPK PK ORDER" dan 2 file Word (.docx) akan langsung terunduh.</p>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: '<i class="fa-solid fa-fire-flame-curved me-2"></i>Proses & Download Word 🚀',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#10b981',
+      cancelButtonColor: '#ef4444'
+    }).then((res) => {
+      if (res.isConfirmed) {
+        eksekusiSubmitOrderServer();
+      }
+    });
+  }
+
+  function eksekusiSubmitOrderServer() {
+    let agunanListObj = [];
+    document.querySelectorAll(".agunan-item-row").forEach(row => {
+      let noCert = row.querySelector(".agunan-sertifikat") ? row.querySelector(".agunan-sertifikat").value.trim() : "";
+      let an = row.querySelector(".agunan-atas-nama") ? row.querySelector(".agunan-atas-nama").value.trim() : "";
+      let loc = row.querySelector(".agunan-lokasi") ? row.querySelector(".agunan-lokasi").value.trim() : "";
+      let luas = row.querySelector(".agunan-luas") ? row.querySelector(".agunan-luas").value.trim() : "";
+      let orderPerikatan = row.querySelector(".agunan-order-perikatan") ? row.querySelector(".agunan-order-perikatan").value.trim() : "";
+      let peringkatHt = row.querySelector(".agunan-peringkat-ht") ? row.querySelector(".agunan-peringkat-ht").value : "";
+      let nilaiHt = row.querySelector(".agunan-nilai-ht") ? getUnformattedOrderNumber(row.querySelector(".agunan-nilai-ht").value) : 0;
+
+      if (noCert || an) {
+        agunanListObj.push({
+          noSertifikat: noCert,
+          atasNama: an,
+          lokasi: loc,
+          luas: luas,
+          orderPerikatan: orderPerikatan,
+          peringkatHt: peringkatHt,
+          nilaiHt: nilaiHt
+        });
+      }
+    });
+
+    let pekerjaanNotarisListObj = [];
+    document.querySelectorAll(".pekerjaan-notaris-row").forEach(row => {
+      let val = row.querySelector(".pek-notaris-val") ? row.querySelector(".pek-notaris-val").value.trim() : "";
+      if (val) pekerjaanNotarisListObj.push(val);
+    });
+
+    let biayaListObj = [];
+    document.querySelectorAll(".biaya-item-row").forEach(row => {
+      let nm = row.querySelector(".biaya-nama") ? row.querySelector(".biaya-nama").value.trim() : "";
+      let nom = row.querySelector(".biaya-nominal") ? getUnformattedOrderNumber(row.querySelector(".biaya-nominal").value) : 0;
+      if (nm) {
+        biayaListObj.push({ namaBiaya: nm, nominal: nom });
+      }
+    });
+
+    let selectSkim = document.getElementById("orderSkimKredit").value;
+    let finalSkim = selectSkim === "CUSTOM" ? document.getElementById("orderSkimKreditCustom").value.trim() : selectSkim;
+
+    let payload = {
+      skimKredit: finalSkim,
+      notarisTarget: document.getElementById("orderNotarisTarget").value,
+      alamatNotaris: document.getElementById("orderAlamatNotaris").value.trim(),
+      kotaNotaris: document.getElementById("orderKotaNotaris").value.trim(),
+      namaDebitur: document.getElementById("orderNamaDebitur").value.trim(),
+      statusPernikahan: document.getElementById("orderStatusPernikahan").value,
+      alamatDebitur: document.getElementById("orderAlamatDebitur").value.trim(),
+      namaPasangan: document.getElementById("orderNamaPasangan").value.trim(),
+      perihal: document.getElementById("orderPerihalSppk").value.trim(),
+      tglPermohonan: document.getElementById("orderTglPermohonan").value,
+      plafondKredit: getUnformattedOrderNumber(document.getElementById("orderPlafondKredit").value),
+      tujuanKredit: document.getElementById("orderTujuanKredit").value.trim(),
+      jangkaWaktuTahun: document.getElementById("orderJangkaTahun").value,
+      jangkaWaktuBulan: document.getElementById("orderJangkaBulan").value,
+      bungaAnnuitas: document.getElementById("orderBungaAnnuitas").value.trim(),
+      bungaFlat: document.getElementById("orderBungaFlat").value.trim(),
+      biayaList: biayaListObj,
+      pekerjaanNotarisList: pekerjaanNotarisListObj,
+      agunanList: agunanListObj,
+      namaPejabat1: document.getElementById("orderNamaPejabat1").value.trim(),
+      jabatanPejabat1: document.getElementById("orderJabatanPejabat1").value.trim(),
+      namaPejabat2: document.getElementById("orderNamaPejabat2").value.trim(),
+      jabatanPejabat2: document.getElementById("orderJabatanPejabat2").value.trim()
+    };
+
+    Swal.fire({
+      title: 'Memproses Register & Dokumen...',
+      html: '<div class="py-2"><i class="fa-solid fa-cog fa-spin fa-2x text-primary mb-2"></i><p class="mb-0 text-muted small">Mencatat surat ke Google Sheets & membuat file Word (.docx)...</p></div>',
+      allowOutsideClick: false,
+      showConfirmButton: false
+    });
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        Swal.close();
+        if (res && res.success) {
+          if (res.docxSppk && res.docxSppk.base64) {
+            downloadBase64Word(res.docxSppk.base64, res.docxSppk.filename);
+          }
+          if (res.docxSrto && res.docxSrto.base64) {
+            setTimeout(() => {
+              downloadBase64Word(res.docxSrto.base64, res.docxSrto.filename);
+            }, 1000);
+          }
+
+          Swal.fire({
+            icon: 'success',
+            title: 'Berhasil Didaftarkan! 🚀',
+            html: `
+              <div class="text-start fs-6 p-2">
+                <div class="alert alert-success py-2 mb-3 small">
+                  <strong><i class="fa-solid fa-circle-check me-1"></i> Register Sheets & Download Sukses!</strong><br>
+                  Tercatat pada baris kosong di sheet <b>ADVIS SPPK PK ORDER</b>.
+                </div>
+                
+                <table class="table table-sm border small mb-3">
+                  <tr><th class="bg-light">No. Surat SPPK</th><td>: <strong class="text-navy">${res.noSuratSppk}</strong> (Agenda #${res.agendaSppk})</td></tr>
+                  <tr><th class="bg-light">No. Surat Order</th><td>: <strong class="text-primary">${res.noSuratSrto}</strong> (Agenda #${res.agendaSrto})</td></tr>
+                </table>
+              </div>
+            `,
+            confirmButtonColor: '#1F3864'
+          });
+
+          document.getElementById("formOrderNotarisSppk").reset();
+        } else {
+          Swal.fire('Gagal!', res ? res.pesan : 'Terjadi kesalahan sistem.', 'error');
+        }
+      })
+      .withFailureHandler(function(err) {
+        Swal.close();
+        Swal.fire('Error Server!', err.message || err.toString(), 'error');
+      })
+      .generateOrderNotarisAndSppk(payload);
+  }
+
+  function downloadBase64Word(base64Str, fileName) {
+    try {
+      let byteCharacters = atob(base64Str);
+      let byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      let byteArray = new Uint8Array(byteNumbers);
+      let blob = new Blob([byteArray], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      let link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (e) {
+      console.error("Gagal auto download Word: ", e);
+    }
+  }
+</script>

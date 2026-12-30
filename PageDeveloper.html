@@ -1,0 +1,111 @@
+<!-- ==========================================
+// PAGE DEVELOPER HTML
+// 1. Feature: Panel Pengaturan User Mode Developer & Super Admin
+// 2. Feature: Tabel Pengelolaan Akun Staff, Penyelia, & Developer
+// 3. Feature: Switch Status Akun (Aktif / Nonaktif)
+// 4. Feature: Modal Tambah User Akses Baru
+// ========================================== -->
+
+<div class="card shadow-sm border-0 p-4 bg-white">
+  <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+    <div>
+      <h5 class="fw-bold text-danger mb-0"><i class="fa-solid fa-user-gear me-2"></i>Panel Pengaturan User (Developer Mode)</h5>
+      <small class="text-muted">Kelola akun Staff, Penyelia, serta ubah status Aktif/Nonaktif user.</small>
+    </div>
+    <button class="btn btn-danger" onclick="modalTambahUser()"><i class="fa-solid fa-user-plus me-1"></i> Tambah User Baru</button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead class="table-dark text-center">
+        <tr>
+          <th>ID</th>
+          <th>Nama User</th>
+          <th>Username</th>
+          <th>Password</th>
+          <th>Role Access</th>
+          <th>Status Akun</th>
+          <th>Aksi Developer</th>
+        </tr>
+      </thead>
+      <tbody id="tabelBodyUserDev">
+        <tr><td colspan="7" class="text-center py-3 text-muted">Memuat daftar akun user...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SCRIPT LOGIC KHUSUS PAGE DEVELOPER -->
+<script>
+  function muatDataUserDevServer() {
+    google.script.run.withSuccessHandler(function(res) {
+      if(res.success) {
+        let tbody = document.getElementById("tabelBodyUserDev");
+        if (!tbody) return;
+        let html = "";
+        res.data.forEach(u => {
+          html += `<tr>
+            <td class="text-center fw-bold">${u.userId}</td>
+            <td class="fw-bold">${u.namaUser}</td>
+            <td>@${u.username}</td>
+            <td><code>${u.password}</code></td>
+            <td class="text-center fw-bold text-navy">${u.roleAccess}</td>
+            <td class="text-center">${u.statusAkun === 'Aktif' ? '<span class="badge bg-success">Aktif</span>' : '<span class="badge bg-secondary">Nonaktif</span>'}</td>
+            <td class="text-center">
+              ${u.statusAkun === 'Aktif' 
+                ? `<button class="btn btn-sm btn-outline-danger" onclick="toggleUserDev(${u.rowIndex}, 'Nonaktif')">Nonaktifkan</button>`
+                : `<button class="btn btn-sm btn-outline-success" onclick="toggleUserDev(${u.rowIndex}, 'Aktif')">Aktifkan</button>`
+              }
+            </td>
+          </tr>`;
+        });
+        tbody.innerHTML = html;
+      }
+    }).getDaftarUser();
+  }
+
+  function toggleUserDev(rowIndex, statusBaru) {
+    google.script.run.withSuccessHandler(function(res) {
+      Swal.fire({ icon: 'success', title: 'Status User Updated!', text: res.pesan });
+      muatDataUserDevServer();
+    }).toggleStatusUser(rowIndex, statusBaru);
+  }
+
+  function modalTambahUser() {
+    Swal.fire({
+      title: 'Tambah User Baru',
+      html:
+        '<input id="swalNama" class="swal2-input" placeholder="Nama Lengkap User">' +
+        '<input id="swalUsername" class="swal2-input" placeholder="Username">' +
+        '<input id="swalPassword" class="swal2-input" placeholder="Password">' +
+        '<select id="swalRole" class="swal2-input">' +
+        '<option value="STAFF">STAFF</option>' +
+        '<option value="PENYELIA">PENYELIA</option>' +
+        '<option value="DEVELOPER">DEVELOPER</option>' +
+        '</select>',
+      showCancelButton: true,
+      confirmButtonText: 'Simpan User',
+      preConfirm: () => {
+        return {
+          namaUser: document.getElementById('swalNama').value,
+          username: document.getElementById('swalUsername').value,
+          password: document.getElementById('swalPassword').value,
+          roleAccess: document.getElementById('swalRole').value,
+          keterangan: 'Dibuat via Panel Developer'
+        };
+      }
+    }).then((res) => {
+      if (res.isConfirmed && res.value) {
+        google.script.run
+          .withSuccessHandler(function(r) {
+            Swal.fire('Berhasil!', r.pesan, 'success');
+            muatDataUserDevServer();
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .simpanUserBaru(res.value);
+      }
+    });
+  }
+</script>

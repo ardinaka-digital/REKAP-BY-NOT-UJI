@@ -1,0 +1,409 @@
+<!-- ==========================================
+// INDEX HTML
+// 1. Feature: Switcher Layar Form Login & Kalkulator Simulasi Tanpa Login
+// 2. Feature: Top Navigation Bar App & Status Identitas Badge User Login
+// 3. Feature: Cards Summary KPI Keuangan (Grand Total, Pending, Ditransaksikan, & Dana Estim)
+// 4. Feature: Container Navigasi Tab Utama (Page Input, Rekap, Hitung, Order Notaris, Developer)
+// 5. Feature: Central State & Global Helper Utilities (Rupiah, Unformat Number, Date)
+// 6. Feature: Authentication Handler (Proses Login, Logout) & Tab Page Router
+// 7. Feature: Official System Branding Footer
+// ========================================== -->
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Aplikasi Input Akad Notaris</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- LIBRARY UTK EXPORT STRUIK SIMULASI KE GAMBAR PNG -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- LIBRARY SHEETJS UNTUK IMPORT & EXPORT EXCEL -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <?!= include('CSS'); ?>
+</head>
+<body>
+
+  <!-- SCREEN 1: FORM LOGIN & SIMULASI HITUNG BIAYA -->
+  <div id="screen-login" class="d-flex align-items-center justify-content-center min-vh-100 p-2 p-md-4 bg-light">
+    <div class="card shadow-lg login-card p-3 p-md-4" style="max-width: 520px; width: 100%;">
+      
+      <!-- NAV TAB SWITCHER HALAMAN LOGIN -->
+      <div class="d-flex justify-content-center mb-4">
+        <div class="bg-light p-1 rounded-pill border shadow-sm d-inline-flex">
+          <button type="button" id="btnLoginTab" class="btn btn-navy rounded-pill px-3 px-md-4 py-2 fw-bold text-white fs-6" onclick="switchLoginView('login')">
+            <i class="fa-solid fa-user-lock me-1 me-md-2"></i>Login System
+          </button>
+          <button type="button" id="btnHitungTab" class="btn btn-light text-navy rounded-pill px-3 px-md-4 py-2 fw-bold fs-6" onclick="switchLoginView('hitung')">
+            <i class="fa-solid fa-calculator me-1 me-md-2 text-primary"></i>Simulasi Hitung Biaya
+          </button>
+        </div>
+      </div>
+
+      <!-- CONTAINER 1: FORM LOGIN -->
+      <div id="box-login-form">
+        <div class="text-center mb-4">
+          <div class="brand-logo-circle mx-auto mb-2"><i class="fa-solid fa-file-signature"></i></div>
+          <h4 class="fw-bold text-navy mb-1">Input Akad Notaris</h4>
+          <p class="text-secondary small fw-semibold mb-0">Sistem Pencatatan Biaya & Berkas Notaris</p>
+        </div>
+
+        <form id="formLogin" onsubmit="prosesLogin(event)">
+          <div class="mb-3">
+            <label class="form-label">Username</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-user"></i></span>
+              <input type="text" class="form-control form-control-lg fs-6" id="loginUsername" placeholder="Masukkan Username Anda..." required>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fa-solid fa-lock"></i></span>
+              <input type="password" class="form-control form-control-lg fs-6" id="loginPassword" placeholder="Masukkan Password Anda..." required>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-navy w-100 py-2 fw-bold shadow-sm fs-6 rounded-3">
+            <i class="fa-solid fa-right-to-bracket me-2"></i> Masuk Ke Sistem
+          </button>
+        </form>
+
+        <!-- WATERMARK LOGIN BRANDING -->
+        <div class="text-center mt-4">
+          <div class="badge-branding">
+            <i class="fa-solid fa-kaaba text-warning"></i>
+            <span>Bismillah</span>
+            <span class="text-muted">&bull;</span>
+            <i class="fa-solid fa-code text-primary"></i>
+            <span>Developed by <strong class="text-navy">ARDINAKA DIGITAL</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTAINER 2: KALKULATOR HITUNG BIAYA (LOGIN SCREEN) -->
+      <div id="box-login-hitung" class="d-none">
+        <div class="text-center mb-3">
+          <h5 class="fw-bold text-navy mb-1"><i class="fa-solid fa-calculator text-primary me-2"></i>Simulasi & Kalkulator Biaya Notaris</h5>
+          <p class="text-secondary small mb-0 fw-semibold">Hitung estimasi biaya akad & sertifikat secara akurat tanpa perlu login</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SCREEN 2: APLIKASI UTAMA -->
+  <div id="screen-app" class="d-none">
+    
+    <!-- NAVBAR HEADER -->
+    <nav class="navbar navbar-app shadow-sm">
+      <div class="container-fluid d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center">
+          <div class="brand-logo-circle me-2 me-md-3"><i class="fa-solid fa-file-signature"></i></div>
+          <div>
+            <h6 class="mb-0 fw-bold text-white navbar-title-main">Input Akad Notaris</h6>
+            <small class="text-white-50 navbar-title-sub">Sistem Pencatatan Biaya Akad & Rekening Penampungan</small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-light text-dark px-2 py-2 fw-semibold shadow-sm" id="userBadgeRole"><i class="fa-solid fa-user me-1"></i> User</span>
+          <button class="btn btn-sm btn-outline-light" onclick="prosesLogout()" title="Keluar"><i class="fa-solid fa-power-off"></i></button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- CONTAINER UTAMA -->
+    <div class="container-fluid py-3 px-2 px-md-4">
+      
+      <!-- TOGGLE HEADER KPI -->
+      <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+        <small class="fw-bold text-navy"><i class="fa-solid fa-chart-line me-1"></i> Ringkasan Keuangan KPI</small>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input cursor-pointer" type="checkbox" id="switchKpiNominal" checked onchange="toggleKpiNominal(this.checked)">
+          <label class="form-check-label small fw-bold text-navy cursor-pointer" for="switchKpiNominal" id="lblSwitchKpi">
+            <i class="fa-solid fa-eye me-1"></i> Nominal ON
+          </label>
+        </div>
+      </div>
+
+      <!-- 4 KOTAK KPI LAPORAN KEUANGAN -->
+      <div class="row g-2 g-md-3 mb-3" id="boxKpiCards">
+        <!-- 1. TOTAL DANA PENAMPUNGAN -->
+        <div class="col-12 col-md-3">
+          <div class="card card-kpi p-2 p-md-3 bg-white border-0">
+            <div class="text-muted small fw-bold" style="font-size: 0.72rem;">TOTAL DANA PENAMPUNGAN</div>
+            <div class="fs-5 fs-md-4 fw-bold text-navy mt-1" id="kpiGrandTotal">Rp 0</div>
+            <hr class="my-1">
+            <div class="text-muted" style="font-size: 0.68rem;" id="kpiDetailPerNotaris">
+              DEVI: Rp 0 | DWIE: Rp 0 | JULI: Rp 0
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. SISA PENAMPUNGAN -->
+        <div class="col-12 col-md-3">
+          <div class="card card-kpi p-2 p-md-3 bg-white border-0" style="border-left-color: #ffc107 !important;">
+            <div class="text-muted small fw-bold" style="font-size: 0.72rem;">SISA DANA PENAMPUNGAN</div>
+            <div class="fs-5 fs-md-4 fw-bold text-warning mt-1" id="kpiPending">Rp 0</div>
+            <hr class="my-1">
+            <div class="text-muted" style="font-size: 0.68rem;" id="kpiDetailPendingPerNotaris">
+              DEVI: Rp 0 | DWIE: Rp 0 | JULI: Rp 0
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. SUDAH DITRANSAKSIKAN -->
+        <div class="col-12 col-md-3">
+          <div class="card card-kpi p-2 p-md-3 bg-white border-0" style="border-left-color: #198754 !important;">
+            <div class="text-muted small fw-bold" style="font-size: 0.72rem;">SUDAH DITRANSAKSIKAN</div>
+            <div class="fs-5 fs-md-4 fw-bold text-success mt-1" id="kpiDitransaksikan">Rp 0</div>
+            <hr class="my-1">
+            <div class="text-muted" style="font-size: 0.68rem;" id="kpiTotalAkad">0 Transaksi Debitur</div>
+          </div>
+        </div>
+
+        <!-- 4. TOTAL DANA ESTIM (CORE BANKING) -->
+        <div class="col-12 col-md-3">
+          <div class="card card-kpi p-2 p-md-3 bg-white border-0" style="border-left-color: #0dcaf0 !important;">
+            <div class="d-flex justify-content-between align-items-center">
+              <div class="text-muted small fw-bold" style="font-size: 0.72rem;">DANA ESTIM (CORE BANKING)</div>
+              <button class="btn btn-xs btn-outline-info px-2 py-0" onclick="modalUpdateDanaEstim()" title="Update Dana Estimasi"><i class="fa-solid fa-pen-to-square me-1"></i>Update</button>
+            </div>
+            <div class="fs-5 fs-md-4 fw-bold text-info mt-1" id="kpiDanaEstim">Rp 0</div>
+            <hr class="my-1">
+            <div class="d-flex justify-content-between align-items-center" style="font-size: 0.68rem;">
+              <span class="text-muted" id="kpiTimestampEstim">Estim per -</span>
+              <span id="kpiStatusSelisih"><span class="badge bg-success">Balanced</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NAVIGASI TABS -->
+      <div class="custom-pills-container mb-3">
+        <ul class="nav nav-pills custom-pills bg-white p-1 rounded-3 shadow-sm border flex-nowrap" id="mainPillsTab">
+          <li class="nav-item tab-user-only">
+            <button class="nav-link active fw-bold px-3 py-2" id="btnTabInput" onclick="bukaTabHalaman('page-input')"><i class="fa-solid fa-pen-to-square me-1"></i>1. Form Input</button>
+          </li>
+          <li class="nav-item tab-user-only">
+            <button class="nav-link fw-bold px-3 py-2" id="btnTabRekap" onclick="bukaTabHalaman('page-rekap')"><i class="fa-solid fa-list-check me-1"></i>2. Rekapitulasi</button>
+          </li>
+          <li class="nav-item tab-user-only">
+            <button class="nav-link fw-bold px-3 py-2 text-primary" id="btnTabHitung" onclick="bukaTabHalaman('page-hitung')"><i class="fa-solid fa-calculator me-1"></i>3. Hitung Biaya</button>
+          </li>
+          <li class="nav-item tab-user-only">
+            <button class="nav-link fw-bold px-3 py-2 text-success" id="btnTabOrderNotaris" onclick="bukaTabHalaman('page-order-notaris')"><i class="fa-solid fa-file-contract me-1"></i>4. Order Notaris</button>
+          </li>
+          <li class="nav-item tab-dev-only d-none">
+            <button class="nav-link fw-bold px-3 py-2 text-danger" id="btnTabDev" onclick="bukaTabHalaman('page-developer')"><i class="fa-solid fa-user-shield me-1"></i>Panel Developer</button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- HALAMAN KONTEN -->
+      <div id="page-input" class="page-section active"><?!= include('PageInput'); ?></div>
+      <div id="page-rekap" class="page-section"><?!= include('PageRekap'); ?></div>
+      <div id="page-hitung" class="page-section">
+        <!-- SINGLE SHARED INCLUDE UNTUK MENGHINDARI DUPLICATE ID DOM -->
+        <div id="container-shared-hitung">
+          <?!= include('PageHitung'); ?>
+        </div>
+      </div>
+      <div id="page-order-notaris" class="page-section"><?!= include('OrderNotarisHtml'); ?></div>
+      <div id="page-developer" class="page-section"><?!= include('PageDeveloper'); ?></div>
+
+      <!-- FOOTER BRANDING UTAMA APLIKASI -->
+      <footer class="text-center py-3 mt-4 border-top">
+        <div class="badge-branding">
+          <i class="fa-solid fa-shield-halved text-primary"></i>
+          <span>Official System</span>
+          <span class="text-muted">&bull;</span>
+          <span>Developed by <strong class="text-navy">ARDINAKA DIGITAL</strong></span>
+        </div>
+      </footer>
+
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- SCRIPT CORE GLOBAL & AUTH ROUTER -->
+  <script>
+    // ==========================================
+    // STATE & VARIABEL GLOBAL SYSTEM
+    // ==========================================
+    let datasetGlobal = [];
+    let summaryGlobal = null;
+    let userSessionGlobal = null;
+    let isKpiShowNominal = true;
+    let dynamicCustomBiayaCount = 0;
+
+    // ==========================================
+    // HELPER FORMATTING & UTILITIES GLOBAL
+    // ==========================================
+    function formatNumberInput(el) {
+      let val = el.value.replace(/\D/g, '');
+      if (!val) {
+        el.value = '';
+        return;
+      }
+      el.value = new Intl.NumberFormat('id-ID').format(parseInt(val, 10));
+    }
+
+    function getUnformattedNumber(val) {
+      if (!val) return 0;
+      return parseInt(val.toString().replace(/\D/g, ''), 10) || 0;
+    }
+
+    function formatRupiah(num) {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num || 0);
+    }
+
+    function formatTglTampil(tglStr) {
+      if (!tglStr || tglStr === '-') return '-';
+      if (tglStr.includes('-')) {
+        return tglStr.split('-').reverse().join('/');
+      }
+      return tglStr;
+    }
+
+    // ==========================================
+    // AUTHENTICATION & NAVIGATION ROUTER
+    // ==========================================
+    function switchLoginView(mode) {
+      let boxLogin = document.getElementById("box-login-form");
+      let boxHitung = document.getElementById("box-login-hitung");
+      let btnLogin = document.getElementById("btnLoginTab");
+      let btnHitung = document.getElementById("btnHitungTab");
+      let sharedHitung = document.getElementById("container-shared-hitung");
+
+      if (mode === 'hitung') {
+        if (boxLogin) boxLogin.classList.add("d-none");
+        if (boxHitung) {
+          boxHitung.classList.remove("d-none");
+          if (sharedHitung) boxHitung.appendChild(sharedHitung);
+        }
+        
+        if (btnLogin) {
+          btnLogin.classList.remove("btn-navy", "text-white");
+          btnLogin.classList.add("btn-light", "text-navy");
+        }
+        if (btnHitung) {
+          btnHitung.classList.remove("btn-light", "text-navy");
+          btnHitung.classList.add("btn-navy", "text-white");
+        }
+
+        if (typeof muatFormKalkulatorNotaris === 'function') {
+          muatFormKalkulatorNotaris();
+        }
+      } else {
+        if (boxLogin) boxLogin.classList.remove("d-none");
+        if (boxHitung) boxHitung.classList.add("d-none");
+
+        if (btnLogin) {
+          btnLogin.classList.remove("btn-light", "text-navy");
+          btnLogin.classList.add("btn-navy", "text-white");
+        }
+        if (btnHitung) {
+          btnHitung.classList.remove("btn-navy", "text-white");
+          btnHitung.classList.add("btn-light", "text-navy");
+        }
+      }
+    }
+
+    function prosesLogin(e) {
+      e.preventDefault();
+      let u = document.getElementById("loginUsername").value.trim();
+      let p = document.getElementById("loginPassword").value.trim();
+
+      Swal.fire({ title: 'Memverifikasi...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      google.script.run.withSuccessHandler(function(res) {
+        if(res.success) {
+          userSessionGlobal = res;
+          Swal.close();
+
+          let screenLogin = document.getElementById("screen-login");
+          let screenApp = document.getElementById("screen-app");
+
+          screenLogin.classList.remove("d-flex");
+          screenLogin.classList.add("d-none");
+          screenApp.classList.remove("d-none");
+          window.scrollTo(0, 0);
+
+          document.getElementById("userBadgeRole").innerHTML = `<i class="fa-solid fa-user-shield me-1"></i> ${res.namaUser} (${res.role})`;
+
+          if(res.role === "DEVELOPER") {
+            document.querySelectorAll(".tab-user-only").forEach(el => el.classList.add("d-none"));
+            document.querySelectorAll(".tab-dev-only").forEach(el => el.classList.remove("d-none"));
+            let boxKpi = document.getElementById("boxKpiCards");
+            if (boxKpi) boxKpi.classList.add("d-none");
+            bukaTabHalaman('page-developer');
+          } else {
+            document.querySelectorAll(".tab-user-only").forEach(el => el.classList.remove("d-none"));
+            document.querySelectorAll(".tab-dev-only").forEach(el => el.classList.add("d-none"));
+            let boxKpi = document.getElementById("boxKpiCards");
+            if (boxKpi) {
+              boxKpi.classList.remove("d-none");
+              boxKpi.classList.add("d-flex");
+            }
+            bukaTabHalaman('page-input');
+            if (typeof muatDataTransaksiServer === 'function') muatDataTransaksiServer();
+          }
+        } else {
+          Swal.fire({ icon: 'error', title: 'Gagal Login', text: res.pesan });
+        }
+      }).apiLogin(u, p);
+    }
+
+    function prosesLogout() {
+      userSessionGlobal = null;
+      let screenLogin = document.getElementById("screen-login");
+      let screenApp = document.getElementById("screen-app");
+
+      screenApp.classList.add("d-none");
+      screenLogin.classList.remove("d-none");
+      screenLogin.classList.add("d-flex");
+
+      switchLoginView('login');
+      document.getElementById("formLogin").reset();
+      window.scrollTo(0, 0);
+    }
+
+    function bukaTabHalaman(pageId) {
+      window.scrollTo(0, 0);
+      document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('#mainPillsTab .nav-link').forEach(el => el.classList.remove('active'));
+
+      let target = document.getElementById(pageId);
+      if(target) target.classList.add('active');
+
+      let btnInput = document.getElementById('btnTabInput');
+      let btnRekap = document.getElementById('btnTabRekap');
+      let btnHitung = document.getElementById('btnTabHitung');
+      let btnDev = document.getElementById('btnTabDev');
+
+      let sharedHitung = document.getElementById("container-shared-hitung");
+
+      if (pageId === 'page-input' && btnInput) btnInput.classList.add('active');
+      if (pageId === 'page-rekap' && btnRekap) {
+        btnRekap.classList.add('active');
+        if (typeof muatDataTransaksiServer === 'function') muatDataTransaksiServer();
+      }
+      if (pageId === 'page-hitung' && btnHitung) {
+        btnHitung.classList.add('active');
+        if (target && sharedHitung) target.appendChild(sharedHitung);
+        if (typeof muatFormKalkulatorNotaris === 'function') muatFormKalkulatorNotaris();
+      }
+      if (pageId === 'page-developer' && btnDev) {
+        btnDev.classList.add('active');
+        if (typeof muatDataUserDevServer === 'function') muatDataUserDevServer();
+      }
+    }
+  </script>
+</body>
+</html>

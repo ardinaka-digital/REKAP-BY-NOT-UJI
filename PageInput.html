@@ -1,0 +1,829 @@
+<!-- ==========================================
+// PAGE INPUT HTML
+// 1. Feature: Form Input Data Debitur & Akad Kredit Manual
+// 2. Feature: Interactive Card Selection Aspek Biaya Notaris
+// 3. Feature: Import Rincian Biaya Notaris via File Excel (Auto-Check & Auto-Sum)
+// 4. Feature: Dynamic Custom Fee Row Generator (Biaya Lainnya)
+// 5. Feature: Auto-Calculate Total Biaya Notaris Real-Time
+// 6. Feature: Sakelar Switcher Auto-Email Notification to Notaris Target
+// ========================================== -->
+
+<div class="card shadow-sm border-0 p-3 p-md-4 bg-white">
+  <div class="border-bottom pb-2 mb-3 d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-file-circle-plus me-2"></i>Form Input Transaksi Akad</h6>
+    <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1 small">Sistem Rekap Notaris</span>
+  </div>
+
+  <form id="formInputTransaksi" onsubmit="submitFormTransaksi(event)">
+    <div class="row g-2 g-md-3">
+      
+      <!-- Notaris -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Pilih Notaris <span class="text-danger">*</span></label>
+        <select class="form-select" id="inputNotaris" required>
+          <option value="">-- Pilih Notaris --</option>
+          <option value="DEVI ANANJI">DEVI ANANJI, SH, M.Kn</option>
+          <option value="DWIE PONNY S">DWIE PONNY SULISTIYAN, SH, M.Kn</option>
+          <option value="JULI CRISTIE">JULI CRISTIE, SH, M.Kn</option>
+        </select>
+      </div>
+
+      <!-- Nama Debitur -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Nama Debitur / Badan Usaha <span class="text-danger">*</span></label>
+        <input type="text" class="form-control" id="inputNamaDebitur" placeholder="Contoh: PT Batam Bahtera Perdana" required>
+      </div>
+
+      <!-- Tanggal Akad -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Tanggal Akad Kredit <span class="text-danger">*</span></label>
+        <input type="date" class="form-control" id="inputTglAkad" required>
+      </div>
+
+      <!-- Skim Kredit -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Skim Kredit <span class="text-danger">*</span></label>
+        <select class="form-select" id="inputSkimKredit" required onchange="toggleSkimLainnya(this)">
+          <option value="">-- Pilih Skim --</option>
+          <option value="KUR">KUR</option>
+          <option value="KMG">KMG</option>
+          <option value="KKBP">KKBP</option>
+          <option value="KKB">KKB</option>
+          <option value="KPR">KPR</option>
+          <option value="KMK">KMK (Kredit Modal Kerja)</option>
+          <option value="KI">KI (Kredit Investasi)</option>
+          <option value="Multiguna">Multiguna</option>
+          <option value="Konsumtif">Konsumtif</option>
+          <option value="Lainnya">Lainnya (Isi Manual)</option>
+        </select>
+        <input type="text" class="form-control mt-2 d-none" id="inputSkimLainnya" placeholder="Ketik Skim Kredit Manual...">
+      </div>
+
+      <!-- Plafon Kredit -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Plafon Kredit (Rp) <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text fw-bold small">Rp</span>
+          <input type="text" class="form-control" id="inputPlafon" placeholder="0" oninput="formatNumberInput(this)" required>
+        </div>
+      </div>
+
+      <!-- Target Selesai Berkas -->
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold small mb-1">Target Selesai Berkas <span class="text-danger">*</span></label>
+        <input type="date" class="form-control" id="inputTargetSelesai" required>
+      </div>
+
+      <!-- Catatan Alko -->
+      <div class="col-12">
+        <label class="form-label fw-semibold small mb-1">Catatan / Suggestion Biaya Alko (Penyelia)</label>
+        <input type="text" class="form-control" id="inputCatatanAlko" placeholder="Catatan saran alokasi biaya...">
+      </div>
+
+      <!-- CHECKLIST ASPEK BIAYA NOTARIS & UPLOAD BIAYA EXCEL -->
+      <div class="col-12 mt-2">
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <label class="form-label fw-bold text-navy mb-0 small">
+              <i class="fa-solid fa-list-check me-1 text-primary"></i>Rincian Biaya Notaris:
+            </label>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-bold small" onclick="downloadTemplateBiayaExcel()">
+                <i class="fa-solid fa-file-excel me-1"></i>Template Biaya
+              </button>
+              <label for="uploadBiayaExcelFile" class="btn btn-sm btn-success rounded-pill px-3 py-1 fw-bold small mb-0 cursor-pointer">
+                <i class="fa-solid fa-file-import me-1"></i>Upload Excel Biaya
+              </label>
+              <input type="file" id="uploadBiayaExcelFile" class="d-none" accept=".xlsx, .xls" onchange="prosesUploadBiayaExcel(this)">
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold small" onclick="tambahRowBiayaCustom()">
+                <i class="fa-solid fa-plus me-1"></i>Tambah Biaya Lainnya
+              </button>
+            </div>
+          </div>
+          
+          <div class="row g-2" id="wrapperBiayaNotaris">
+            <!-- 1. PK -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_PK')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Perjanjian Kredit (PK)</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="PK" id="chk_PK" data-num-id="num_PK" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_PK">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PK" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. HT -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_HT')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Hak Tanggungan (HT)</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="HT" id="chk_HT" data-num-id="num_HT" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_HT">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_HT" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Fidusia -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_Fidusia')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Akta Fidusia (FEO)</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Akta Fidusia (FEO)" id="chk_Fidusia" data-num-id="num_Fidusia" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_Fidusia">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Fidusia" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. SKMH -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_SKMH')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">SKMH</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="SKMH" id="chk_SKMH" data-num-id="num_SKMH" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_SKMH">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_SKMH" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Pengecekan Sertipikat -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_PengecekanSertipikat')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Pengecekan Sertipikat</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Pengecekan Sertipikat" id="chk_PengecekanSertipikat" data-num-id="num_PengecekanSertipikat" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_PengecekanSertipikat">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PengecekanSertipikat" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Cek Biasa + PNBP -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_CekBiasaPNBP')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Cek Biasa + PNBP</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Cek Biasa + PNBP" id="chk_CekBiasaPNBP" data-num-id="num_CekBiasaPNBP" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_CekBiasaPNBP">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_CekBiasaPNBP" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7. Roya -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_Roya')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Roya</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Roya" id="chk_Roya" data-num-id="num_Roya" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_Roya">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Roya" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 8. Legalisasi -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_Legalisasi')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Legalisasi</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Legalisasi" id="chk_Legalisasi" data-num-id="num_Legalisasi" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_Legalisasi">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Legalisasi" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 9. Waarmeking -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_Waarmeking')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Waarmeking</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Waarmeking" id="chk_Waarmeking" data-num-id="num_Waarmeking" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_Waarmeking">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Waarmeking" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 10. Kuasa Menjual -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_KuasaMenjual')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Kuasa Menjual</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Kuasa Menjual" id="chk_KuasaMenjual" data-num-id="num_KuasaMenjual" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_KuasaMenjual">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_KuasaMenjual" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 11. Pengoperan Hak -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_PengoperanHak')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Pengoperan Hak & Kuasa Jual</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Pengoperan Hak dan Kuasa Jual" id="chk_PengoperanHak" data-num-id="num_PengoperanHak" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_PengoperanHak">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PengoperanHak" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 12. Bortogh CG -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_BortoghCG')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Bortogh - Corporate Guarantee</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Bortogh - Corporate Guarantee" id="chk_BortoghCG" data-num-id="num_BortoghCG" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_BortoghCG">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_BortoghCG" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 13. Cross Default -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_CrossDefault')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Cross Default</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Cross Default" id="chk_CrossDefault" data-num-id="num_CrossDefault" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_CrossDefault">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_CrossDefault" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 14. Pembagian Jaminan -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_PembagianJaminan')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Pembagian Jaminan</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Pembagian Jaminan" id="chk_PembagianJaminan" data-num-id="num_PembagianJaminan" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_PembagianJaminan">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PembagianJaminan" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 15. Pengosongan -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_Pengosongan')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Pengosongan</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Pengosongan" id="chk_Pengosongan" data-num-id="num_Pengosongan" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_Pengosongan">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Pengosongan" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 16. PIJB -->
+            <div class="col-12 col-sm-6 col-md-4">
+              <div class="biaya-card" onclick="clickBiayaCard('chk_PIJB')">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-bold text-navy small">Perjanjian Ikatan Jual beli</span>
+                  <input class="form-check-input chk-biaya" type="checkbox" value="Perjanjian Ikatan Jual beli" id="chk_PIJB" data-num-id="num_PIJB" onclick="event.stopPropagation(); toggleBiayaItem(this)">
+                </div>
+                <div class="input-biaya-container d-none" id="container_num_PIJB">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white">Rp</span>
+                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PIJB" placeholder="0" oninput="formatBiayaItemInput(this)">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+          
+          <!-- WIDGET CONTAINER BIAYA CUSTOM DITAMBAHKAN DINAMIS -->
+          <div class="row g-2 mt-2" id="containerDynamicCustomBiaya"></div>
+        </div>
+      </div>
+
+      <!-- Total Nominal Biaya -->
+      <div class="col-12 col-md-6 mt-2">
+        <label class="form-label fw-bold text-dark small mb-1">TOTAL BIAYA NOTARIS (Rp) <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-navy text-white fw-bold">Rp</span>
+          <input type="text" class="form-control fw-bold text-success fs-5" id="inputNominal" placeholder="0" oninput="formatNumberInput(this)" required>
+        </div>
+      </div>
+
+      <!-- SAKELAR KIRIM EMAIL KE NOTARIS -->
+      <div class="col-12 mt-3">
+        <div class="p-3 bg-light rounded-3 border">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="chkKirimEmail" onchange="toggleInputEmailNotaris(this)">
+            <label class="form-check-label fw-bold text-navy small cursor-pointer" for="chkKirimEmail">
+              <i class="fa-solid fa-paper-plane text-primary me-1"></i>Kirim Rekap Transaksi ke Email Notaris Terkait
+            </label>
+          </div>
+          <div class="d-none mt-2" id="containerEmailNotaris">
+            <label class="form-label fw-semibold small mb-1">Alamat Email Notaris <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="fa-solid fa-envelope text-muted"></i></span>
+              <input type="email" class="form-control" id="inputEmailNotaris" placeholder="contoh: notaris.devi@gmail.com">
+            </div>
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Salinan detail transaksi resmi akan terkirim otomatis saat tombol Gass! ditekan.</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Simpan -->
+      <div class="col-12 mt-4 text-end">
+        <button type="submit" class="btn btn-navy btn-lg w-100 w-md-auto px-5 py-3 rounded-pill fw-bold fs-6 shadow">
+          <i class="fa-solid fa-paper-plane me-2"></i>Simpan Ke Sheets
+        </button>
+      </div>
+
+    </div>
+  </form>
+</div>
+
+<!-- SCRIPT LOGIC PAGE INPUT & EXCEL BIAYA IMPORT ENGINE -->
+<script>
+  // 1. DOWNLOAD TEMPLATE EXCEL BIAYA NOTARIS
+  function downloadTemplateBiayaExcel() {
+    let headers = [["Nama Biaya", "Nominal (Rp)"]];
+    let sampleData = [
+      ["PK", 500000],
+      ["HT", 1500000],
+      ["Pengecekan Sertipikat", 250000],
+      ["Biaya Honorarium Tambahan", 300000] // Contoh biaya custom
+    ];
+
+    let ws = XLSX.utils.aoa_to_sheet(headers.concat(sampleData));
+    let wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Rincian_Biaya");
+    XLSX.writeFile(wb, "Template_Rincian_Biaya_Notaris.xlsx");
+  }
+
+  // MAPPER KUNCI ITEM BIAYA STANDAR
+  const MAP_BIAYA_STANDAR = {
+    "PK": { chk: "chk_PK", num: "num_PK" },
+    "PERJANJIAN KREDIT": { chk: "chk_PK", num: "num_PK" },
+    "HT": { chk: "chk_HT", num: "num_HT" },
+    "HAK TANGGUNGAN": { chk: "chk_HT", num: "num_HT" },
+    "AKTA FIDUSIA (FEO)": { chk: "chk_Fidusia", num: "num_Fidusia" },
+    "FIDUSIA": { chk: "chk_Fidusia", num: "num_Fidusia" },
+    "SKMH": { chk: "chk_SKMH", num: "num_SKMH" },
+    "PENGECEKAN SERTIPIKAT": { chk: "chk_PengecekanSertipikat", num: "num_PengecekanSertipikat" },
+    "PENGECEKAN SERTIFIKAT": { chk: "chk_PengecekanSertipikat", num: "num_PengecekanSertipikat" },
+    "CEK BIASA + PNBP": { chk: "chk_CekBiasaPNBP", num: "num_CekBiasaPNBP" },
+    "CEK BIASA": { chk: "chk_CekBiasaPNBP", num: "num_CekBiasaPNBP" },
+    "ROYA": { chk: "chk_Roya", num: "num_Roya" },
+    "LEGALISASI": { chk: "chk_Legalisasi", num: "num_Legalisasi" },
+    "WAARMEKING": { chk: "chk_Waarmeking", num: "num_Waarmeking" },
+    "KUASA MENJUAL": { chk: "chk_KuasaMenjual", num: "num_KuasaMenjual" },
+    "PENGOPERAN HAK DAN KUASA JUAL": { chk: "chk_PengoperanHak", num: "num_PengoperanHak" },
+    "PENGOPERAN HAK": { chk: "chk_PengoperanHak", num: "num_PengoperanHak" },
+    "BORTOGH - CORPORATE GUARANTEE": { chk: "chk_BortoghCG", num: "num_BortoghCG" },
+    "BORTOGH": { chk: "chk_BortoghCG", num: "num_BortoghCG" },
+    "CROSS DEFAULT": { chk: "chk_CrossDefault", num: "num_CrossDefault" },
+    "PEMBAGIAN JAMINAN": { chk: "chk_PembagianJaminan", num: "num_PembagianJaminan" },
+    "PENGOSONGAN": { chk: "chk_Pengosongan", num: "num_Pengosongan" },
+    "PERJANJIAN IKATAN JUAL BELI": { chk: "chk_PIJB", num: "num_PIJB" },
+    "PIJB": { chk: "chk_PIJB", num: "num_PIJB" }
+  };
+
+  // 2. PROSES BACA FILE EXCEL BIAYA & ISI KE FORM OTOMATIS
+  function prosesUploadBiayaExcel(inputEl) {
+    if (!inputEl.files || inputEl.files.length === 0) return;
+
+    let file = inputEl.files[0];
+    let reader = new FileReader();
+
+    reader.onload = function(e) {
+      try {
+        let data = new Uint8Array(e.target.result);
+        let workbook = XLSX.read(data, { type: 'array' });
+        let sheetName = workbook.SheetNames[0];
+        let worksheet = workbook.Sheets[sheetName];
+        let jsonRows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (jsonRows.length <= 1) {
+          Swal.fire('Gagal!', 'File Excel kosong atau tidak berisi data rincian.', 'error');
+          inputEl.value = '';
+          return;
+        }
+
+        // Reset centang & nominal lama
+        resetIsiBiayaForm();
+
+        let terisiCount = 0;
+
+        for (let i = 1; i < jsonRows.length; i++) {
+          let row = jsonRows[i];
+          if (!row[0]) continue;
+
+          let namaBiayaRaw = row[0].toString().trim();
+          let namaBiayaUpper = namaBiayaRaw.toUpperCase();
+          let nominalVal = parseFloat((row[1] || "0").toString().replace(/\D/g, '')) || 0;
+
+          if (MAP_BIAYA_STANDAR[namaBiayaUpper]) {
+            // Jika masuk daftar biaya standar
+            let target = MAP_BIAYA_STANDAR[namaBiayaUpper];
+            let chk = document.getElementById(target.chk);
+            let num = document.getElementById(target.num);
+
+            if (chk) {
+              chk.checked = true;
+              toggleBiayaItem(chk);
+              if (num) num.value = new Intl.NumberFormat('id-ID').format(nominalVal);
+            }
+          } else {
+            // Jika biaya custom baru (tidak ada di checklist default)
+            tambahRowBiayaCustom();
+            let idCustom = "dynamic_custom_" + dynamicCustomBiayaCount;
+            let elTitle = document.getElementById(`title_${idCustom}`);
+            let elNum = document.getElementById(`num_${idCustom}`);
+
+            if (elTitle) elTitle.value = namaBiayaRaw;
+            if (elNum) elNum.value = new Intl.NumberFormat('id-ID').format(nominalVal);
+          }
+          terisiCount++;
+        }
+
+        // Hitung ulang total
+        hitungTotalBiayaNotaris();
+        inputEl.value = '';
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Berhasil di-Import! 🚀',
+          text: `${terisiCount} rincian biaya berhasil dimasukkan & total biaya terhitung otomatis.`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+
+      } catch (err) {
+        Swal.fire('Error Import!', 'Gagal membaca format file Excel: ' + err.toString(), 'error');
+        inputEl.value = '';
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
+  }
+
+  // RESET SELURUH FORM BIAYA
+  function resetIsiBiayaForm() {
+    document.querySelectorAll('.chk-biaya').forEach(chk => {
+      chk.checked = false;
+      toggleBiayaItem(chk);
+    });
+    let containerDynamic = document.getElementById("containerDynamicCustomBiaya");
+    if (containerDynamic) containerDynamic.innerHTML = "";
+    dynamicCustomBiayaCount = 0;
+  }
+
+  // BIAYA CARD LOGIC & FORM EVENTS
+  function formatBiayaItemInput(el) {
+    formatNumberInput(el);
+    hitungTotalBiayaNotaris();
+  }
+
+  function clickBiayaCard(chkId) {
+    let chk = document.getElementById(chkId);
+    if (chk) {
+      chk.checked = !chk.checked;
+      toggleBiayaItem(chk);
+    }
+  }
+
+  function toggleBiayaItem(chkElement) {
+    if (!chkElement) return;
+    let numId = chkElement.getAttribute('data-num-id');
+    let container = document.getElementById('container_' + numId);
+    let inputNum = document.getElementById(numId);
+    let cardParent = chkElement.closest('.biaya-card');
+
+    if (chkElement.checked) {
+      if (cardParent) cardParent.classList.add('active-biaya');
+      if (container) container.classList.remove('d-none');
+    } else {
+      if (cardParent) cardParent.classList.remove('active-biaya');
+      if (container) container.classList.add('d-none');
+      if (inputNum) inputNum.value = '';
+    }
+    hitungTotalBiayaNotaris();
+  }
+
+  function tambahRowBiayaCustom() {
+    dynamicCustomBiayaCount++;
+    let idCustom = "dynamic_custom_" + dynamicCustomBiayaCount;
+    let wrapper = document.getElementById("containerDynamicCustomBiaya");
+
+    if (!wrapper) wrapper = document.getElementById("wrapperBiayaNotaris");
+    if (!wrapper) return;
+
+    let html = `
+      <div class="col-12 col-sm-6 col-md-4" id="row_custom_${idCustom}">
+        <div class="biaya-card active-biaya border-primary">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="badge bg-primary text-white" style="font-size:0.65rem;">Biaya Custom #${dynamicCustomBiayaCount}</span>
+            <button type="button" class="btn btn-xs text-danger p-0 fw-bold" onclick="hapusRowBiayaCustom('row_custom_${idCustom}')" title="Hapus Biaya Custom">
+              <i class="fa-solid fa-circle-xmark fs-6"></i>
+            </button>
+          </div>
+          <input type="text" class="form-control form-control-sm mb-1 custom-biaya-title" placeholder="Ketik Nama Biaya..." id="title_${idCustom}">
+          <input class="form-check-input chk-biaya d-none" type="checkbox" id="chk_${idCustom}" data-num-id="num_${idCustom}" checked>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white">Rp</span>
+            <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_${idCustom}" placeholder="0" oninput="formatBiayaItemInput(this)">
+          </div>
+        </div>
+      </div>
+    `;
+
+    wrapper.insertAdjacentHTML('beforeend', html);
+  }
+
+  function hapusRowBiayaCustom(rowId) {
+    let el = document.getElementById(rowId);
+    if (el) el.remove();
+    hitungTotalBiayaNotaris();
+  }
+
+  function hitungTotalBiayaNotaris() {
+    let total = 0;
+    document.querySelectorAll('.chk-biaya:checked').forEach(chk => {
+      let numId = chk.getAttribute('data-num-id');
+      let elInput = document.getElementById(numId);
+      if (elInput) {
+        let val = getUnformattedNumber(elInput.value);
+        total += val;
+      }
+    });
+    let inputNominal = document.getElementById('inputNominal');
+    if (inputNominal) {
+      inputNominal.value = total > 0 ? new Intl.NumberFormat('id-ID').format(total) : '';
+    }
+  }
+
+  function toggleSkimLainnya(selectEl) {
+    let inputManual = document.getElementById("inputSkimLainnya");
+    if (!inputManual) return;
+    if (selectEl.value === "Lainnya") {
+      inputManual.classList.remove("d-none");
+      inputManual.required = true;
+      inputManual.focus();
+    } else {
+      inputManual.classList.add("d-none");
+      inputManual.required = false;
+      inputManual.value = "";
+    }
+  }
+
+  function toggleInputEmailNotaris(chkElement) {
+    let container = document.getElementById('containerEmailNotaris');
+    let inputEmail = document.getElementById('inputEmailNotaris');
+    if (!container || !inputEmail) return;
+
+    if (chkElement.checked) {
+      container.classList.remove('d-none');
+      inputEmail.required = true;
+      inputEmail.focus();
+    } else {
+      container.classList.add('d-none');
+      inputEmail.required = false;
+      inputEmail.value = '';
+    }
+  }
+
+  function submitFormTransaksi(e) {
+    e.preventDefault();
+
+    let notaris = document.getElementById("inputNotaris").value;
+    let namaDebitur = document.getElementById("inputNamaDebitur").value;
+    let tglAkad = document.getElementById("inputTglAkad").value;
+    
+    let skimSelect = document.getElementById("inputSkimKredit").value;
+    let skimKredit = (skimSelect === "Lainnya") 
+      ? ((document.getElementById("inputSkimLainnya") ? document.getElementById("inputSkimLainnya").value.trim() : "") || "Lainnya") 
+      : skimSelect;
+
+    let plafonNum = getUnformattedNumber(document.getElementById("inputPlafon").value);
+    let targetSelesai = document.getElementById("inputTargetSelesai").value;
+    let catatanAlko = (document.getElementById("inputCatatanAlko") ? document.getElementById("inputCatatanAlko").value.trim() : "") || "-";
+    let totalBiayaNum = getUnformattedNumber(document.getElementById("inputNominal").value);
+
+    let isKirimEmail = document.getElementById("chkKirimEmail") ? document.getElementById("chkKirimEmail").checked : false;
+    let emailNotaris = isKirimEmail ? (document.getElementById("inputEmailNotaris") ? document.getElementById("inputEmailNotaris").value.trim() : "") : "";
+
+    let checkedItems = [];
+    let checkedItemsHTML = "";
+
+    document.querySelectorAll('.chk-biaya:checked').forEach(c => {
+      let numId = c.getAttribute('data-num-id');
+      let elInputVal = document.getElementById(numId);
+      let valNominal = elInputVal ? getUnformattedNumber(elInputVal.value) : 0;
+      let labelNamaBiaya = c.value;
+      
+      if (numId && numId.startsWith("num_dynamic_custom_")) {
+        let cardContainer = c.closest('.biaya-card');
+        let titleInput = cardContainer ? cardContainer.querySelector('.custom-biaya-title') : null;
+        labelNamaBiaya = (titleInput && titleInput.value.trim()) ? titleInput.value.trim() : "Biaya Custom";
+      }
+
+      checkedItems.push(labelNamaBiaya + " (" + formatRupiah(valNominal) + ")");
+      checkedItemsHTML += `
+        <div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+          <span class="text-secondary"><i class="fa-solid fa-check text-success me-1"></i>${labelNamaBiaya}</span>
+          <span class="fw-bold text-navy">${formatRupiah(valNominal)}</span>
+        </div>`;
+    });
+
+    if (checkedItems.length === 0) {
+      checkedItemsHTML = `<div class="text-muted small fst-italic text-center py-2">Tidak ada rincian aspek biaya yang dicentang.</div>`;
+    }
+
+    let tglAkadFormatted = formatTglTampil(tglAkad);
+    let targetSelesaiFormatted = formatTglTampil(targetSelesai);
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Review Isian Transaksi</div>',
+      html: `
+        <div class="text-start fs-6 p-1">
+          <div class="card border-0 bg-light rounded-3 p-3 mb-3 shadow-sm">
+            <div class="row g-2 small">
+              <div class="col-6">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Notaris:</span>
+                <strong class="text-navy">${notaris}</strong>
+              </div>
+              <div class="col-6 text-end">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Skim Kredit:</span>
+                <span class="badge bg-primary px-2 py-1">${skimKredit}</span>
+              </div>
+              <div class="col-12 border-top pt-2 mt-1">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Nama Debitur / Badan Usaha:</span>
+                <strong class="text-dark fs-6">${namaDebitur}</strong>
+              </div>
+              <div class="col-6 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Plafon Kredit:</span>
+                <strong class="text-success">${formatRupiah(plafonNum)}</strong>
+              </div>
+              <div class="col-6 border-top pt-2 text-end">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Tgl Akad:</span>
+                <strong>${tglAkadFormatted}</strong>
+              </div>
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Target Selesai Berkas:</span>
+                <span class="text-danger fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i>${targetSelesaiFormatted}</span>
+              </div>
+              ${isKirimEmail ? `
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Email Rekap Notaris:</span>
+                <span class="text-primary fw-semibold"><i class="fa-solid fa-paper-plane me-1"></i>${emailNotaris}</span>
+              </div>` : ''}
+              ${catatanAlko !== '-' ? `
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Catatan Alko:</span>
+                <em class="text-secondary">${catatanAlko}</em>
+              </div>` : ''}
+            </div>
+          </div>
+
+          <div class="card border-0 bg-white rounded-3 p-3 shadow-sm border">
+            <div class="fw-bold text-navy small mb-2"><i class="fa-solid fa-list-check me-1"></i>Rincian Biaya Notaris:</div>
+            ${checkedItemsHTML}
+            <div class="d-flex justify-content-between border-top pt-2 mt-2 fw-bold fs-6">
+              <span class="text-navy">TOTAL BIAYA:</span>
+              <span class="text-success fs-5">${formatRupiah(totalBiayaNum)}</span>
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: '<i class="fa-solid fa-fire-flame-curved me-2"></i>Gass!',
+      cancelButtonText: '<i class="fa-solid fa-hand me-2"></i>HOPP!',
+      confirmButtonColor: '#10b981',
+      cancelButtonColor: '#ef4444',
+      customClass: {
+        confirmButton: 'btn btn-success btn-lg px-4 me-2 rounded-pill shadow-sm fw-bold',
+        cancelButton: 'btn btn-danger btn-lg px-4 rounded-pill shadow-sm fw-bold'
+      },
+      buttonsStyling: false
+    }).then((result) => {
+      if (result.isConfirmed) {
+        let payload = {
+          notaris: notaris,
+          namaDebitur: namaDebitur,
+          skimKredit: skimKredit,
+          plafon: plafonNum,
+          tglAkad: tglAkad,
+          uraianBiaya: checkedItems.length > 0 ? checkedItems.join(", ") : "-",
+          nominal: totalBiayaNum,
+          catatanAlko: catatanAlko,
+          targetSelesai: targetSelesai,
+          kirimEmail: isKirimEmail,
+          emailNotaris: emailNotaris
+        };
+
+        Swal.fire({ 
+          title: 'Memproses...', 
+          html: '<div class="py-2"><i class="fa-solid fa-rocket fa-bounce fa-2x text-primary mb-2"></i><p class="mb-0 text-muted small">Menyimpan data transaksi ke Google Sheets...</p></div>',
+          allowOutsideClick: false, 
+          showConfirmButton: false 
+        });
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if(res && res.success) {
+              Swal.fire({ 
+                icon: 'success', 
+                title: 'Tersimpan! 🚀', 
+                text: res.pesan, 
+                confirmButtonColor: '#1F3864', 
+                timer: 2500 
+              });
+              
+              document.getElementById("formInputTransaksi").reset();
+              let inputLainnya = document.getElementById("inputSkimLainnya");
+              if (inputLainnya) {
+                inputLainnya.classList.add("d-none");
+                inputLainnya.value = "";
+              }
+
+              resetIsiBiayaForm();
+
+              let containerEmail = document.getElementById("containerEmailNotaris");
+              if (containerEmail) containerEmail.classList.add("d-none");
+
+              if (typeof muatDataTransaksiServer === 'function') muatDataTransaksiServer();
+            } else {
+              Swal.fire({ icon: 'error', title: 'Gagal Simpan!', text: res ? res.pesan : 'Response error.' });
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire({ icon: 'error', title: 'Gagal Koneksi Server!', text: err.message || err.toString() });
+          })
+          .simpanTransaksiBaru(payload, userSessionGlobal ? userSessionGlobal.username : 'User');
+      }
+    });
+  }
+</script>

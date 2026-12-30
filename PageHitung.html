@@ -1,0 +1,642 @@
+<!-- ==========================================
+// FILE: PageHitung.html
+// 1. Feature: Kalkulator Simulasi Biaya Akad Notaris Bertingkat & Fixed Rate
+// 2. Feature: Auto Real-time Recalculation berdasarkan Plafon & HT
+// 3. Feature: Live Preview Struik Simulasi & Export Gambar PNG
+// 4. Feature: Direct Import Hasil ke Form Input & Share Text WA
+// 5. Feature: Modal Setting Tarif Tiering & Biaya Custom
+// ========================================== -->
+
+<div class="card shadow-sm border-0 p-3 p-md-4 bg-white rounded-3">
+  
+  <!-- HEADER & TOMBOL SETTING TARIF -->
+  <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom flex-wrap gap-2">
+    <div class="d-flex align-items-center">
+      <div class="brand-logo-circle me-2 bg-primary text-white"><i class="fa-solid fa-calculator"></i></div>
+      <div>
+        <h5 class="fw-bold text-navy mb-0">Simulasi / Kalkulator Biaya Notaris</h5>
+        <p class="text-muted small mb-0">Hitung estimasi tarif bertingkat (tiering) & aspek biaya custom secara otomatis</p>
+      </div>
+    </div>
+    <!-- TOMBOL SETTING TARIF -->
+    <button class="btn btn-sm btn-outline-secondary fw-bold btn-setting-tarif" onclick="modalPengaturanTarifNotaris()" title="Pengaturan Tarif Notaris">
+      <i class="fa-solid fa-gear me-1"></i> Setting Tarif & Tiering
+    </button>
+  </div>
+
+  <div class="row g-3">
+    <!-- KOLOM KIRI: INPUT PARAMETER SIMULASI -->
+    <div class="col-12 col-lg-7">
+      <div class="p-3 bg-light rounded-3 border">
+        
+        <!-- Nama Debitur -->
+        <div class="mb-3">
+          <label class="fw-bold small text-navy mb-1"><i class="fa-solid fa-user me-1 text-primary"></i> Nama Debitur / Calon Nasabah (Opsional):</label>
+          <input type="text" id="calcNamaDebitur" class="form-control form-control-sm fw-bold" placeholder="Contoh: PT Batam Bahtera Perdana / Bp. Ahmad" oninput="jalankanKalkulasiNotaris()">
+        </div>
+
+        <!-- Pilih Notaris -->
+        <div class="mb-3">
+          <label class="fw-bold small text-navy mb-1"><i class="fa-solid fa-user-tie me-1 text-primary"></i> Pilih Notaris / PPAT Target:</label>
+          <select id="calcNotaris" class="form-select fw-bold text-navy" onchange="muatFormKalkulatorNotaris()">
+            <option value="DEVI ANANJI" selected>DEVI ANANJI, SH, M.Kn</option>
+            <option value="DWIE PONNY S">DWIE PONNY SULISTIYAN, SH, M.Kn</option>
+            <option value="JULI CRISTIE">JULI CRISTIE, SH, M.Kn</option>
+          </select>
+        </div>
+
+        <!-- PK & APHT -->
+        <div class="row g-2 mb-2">
+          <div class="col-12 col-sm-6">
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="chkCalcPk" checked onchange="jalankanKalkulasiNotaris()">
+              <label class="form-check-label fw-bold small text-dark" for="chkCalcPk">Perjanjian Kredit (PK)</label>
+            </div>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white fw-bold">Rp</span>
+              <input type="text" class="form-control fw-bold text-primary" id="calcPlafon" placeholder="Nominal Plafon" oninput="formatNumberInput(this); jalankanKalkulasiNotaris();">
+            </div>
+          </div>
+
+          <div class="col-12 col-sm-6">
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="chkCalcApht" checked onchange="jalankanKalkulasiNotaris()">
+              <label class="form-check-label fw-bold small text-dark" for="chkCalcApht">APHT (Hak Tanggungan)</label>
+            </div>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white fw-bold">Rp</span>
+              <input type="text" class="form-control fw-bold text-primary" id="calcNilaiHt" placeholder="Nilai HT" oninput="formatNumberInput(this); jalankanKalkulasiNotaris();">
+            </div>
+          </div>
+        </div>
+
+        <!-- Fidusia -->
+        <div class="mb-3">
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="chkCalcFidusia" onchange="jalankanKalkulasiNotaris()">
+            <label class="form-check-label fw-bold small text-dark" for="chkCalcFidusia">Jaminan Fidusia</label>
+          </div>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white fw-bold">Rp</span>
+            <input type="text" class="form-control fw-bold text-primary" id="calcNilaiFidusia" placeholder="Nilai Penjaminan Fidusia" oninput="formatNumberInput(this); jalankanKalkulasiNotaris();">
+          </div>
+        </div>
+
+        <!-- Biaya Custom Dynamic -->
+        <label class="fw-bold small text-navy mb-2"><i class="fa-solid fa-list-check me-1 text-primary"></i> Jasa Fixed Rate / Biaya Lainnya:</label>
+        <div class="row g-2" id="boxCustomFeesCalculator">
+          <div class="text-muted small">Memuat daftar biaya...</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- KOLOM KANAN: HASIL KALKULASI & STRUIK SIMULASI -->
+    <div class="col-12 col-lg-5">
+      <div class="p-3 bg-white border rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between">
+        
+        <!-- AREA STRUIK DITANGKAP OLEH HTML2CANVAS UNTUK EKSPOR GAMBAR PNG -->
+        <div id="areaStruikSimulasi" class="p-2 bg-white rounded">
+          <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+            <div class="text-muted small fw-bold text-uppercase"><i class="fa-solid fa-receipt me-1 text-primary"></i>Rincian Hasil Simulasi</div>
+            <span class="badge bg-light text-dark border small" id="calcBadgeNotaris">DEVI ANANJI</span>
+          </div>
+
+          <div id="calcDebiturPreview" class="small fw-bold text-navy mb-2 d-none">
+            <i class="fa-solid fa-user me-1 text-secondary"></i> Debitur: <span id="txtCalcNamaDebitur">-</span>
+          </div>
+
+          <div id="calcBoxRincian" class="small mb-3" style="max-height: 220px; overflow-y: auto;">
+            <div class="text-muted fst-italic py-3 text-center">Masukkan nominal plafon / HT untuk melihat hasil simulasi.</div>
+          </div>
+
+          <div class="border-top pt-2 mt-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="fw-bold text-navy small">TOTAL ESTIMASI BIAYA:</span>
+              <span class="fs-5 fw-bold text-success" id="calcTotalEstimasi">Rp 0</span>
+            </div>
+          </div>
+
+          <!-- WATERMARK BRANDING STRUIK GAMBAR WA -->
+          <div class="badge-branding-struik mt-3">
+            <div class="fw-bold text-navy" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+              <i class="fa-solid fa-bolt text-primary me-1"></i>DEVELOPED BY ARDINAKA DIGITAL
+            </div>
+            <div class="text-secondary" style="font-size: 0.65rem;">Solusi Digitalisasi & Otomasi Sistem Terpercaya</div>
+          </div>
+        </div>
+
+        <!-- ACTION BUTTONS -->
+        <div class="border-top pt-3 mt-2">
+          <!-- Tombol Terapkan -->
+          <button class="btn btn-navy w-100 py-2 fw-bold shadow-sm mb-2 btn-terapkan-form" onclick="terapkanHasilKeFormInput()">
+            <i class="fa-solid fa-file-import me-1"></i> Terapkan Hasil ke Form Input
+          </button>
+
+          <div class="row g-2">
+            <div class="col-6">
+              <button class="btn btn-success btn-sm w-100 fw-bold py-2" onclick="bagikanSimulasiWA_Teks()">
+                <i class="fa-brands fa-whatsapp me-1"></i> Kirim Teks WA
+              </button>
+            </div>
+            <div class="col-6">
+              <button class="btn btn-outline-success btn-sm w-100 fw-bold py-2" onclick="bagikanSimulasiWA_Gambar()">
+                <i class="fa-solid fa-image me-1"></i> Unduh Gambar
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT LOGIC KHUSUS PAGE HITUNG & SETTING TARIF -->
+<script>
+  function muatFormKalkulatorNotaris() {
+    let notarisVal = document.getElementById("calcNotaris") ? document.getElementById("calcNotaris").value : "DEVI ANANJI";
+    let boxCustom = document.getElementById("boxCustomFeesCalculator");
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res.success && res.data) {
+          let cfgNotaris = res.data[notarisVal] || {};
+          let customList = cfgNotaris.customFees || [];
+
+          let htmlCheckbox = "";
+          if (customList.length > 0) {
+            customList.forEach(item => {
+              let labelVal = item.type === "percent" ? `${item.nama} (${item.val}%)` : `${item.nama}`;
+              htmlCheckbox += `
+                <div class="col-6 col-md-3">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input chk-calc-custom" type="checkbox" id="chkCalc_${item.id}" data-fee-id="${item.id}" onchange="jalankanKalkulasiNotaris()">
+                    <label class="form-check-label small fw-semibold text-dark" for="chkCalc_${item.id}">${labelVal}</label>
+                  </div>
+                </div>`;
+            });
+          } else {
+            htmlCheckbox = `<div class="text-muted small fst-italic">Belum ada aspek biaya custom.</div>`;
+          }
+
+          if (boxCustom) boxCustom.innerHTML = htmlCheckbox;
+          jalankanKalkulasiNotaris();
+        }
+      })
+      .getTarifSettingsServer();
+  }
+
+  function jalankanKalkulasiNotaris() {
+    let notarisVal = document.getElementById("calcNotaris") ? document.getElementById("calcNotaris").value : "DEVI ANANJI";
+    let namaDebitur = document.getElementById("calcNamaDebitur") ? document.getElementById("calcNamaDebitur").value.trim() : "";
+
+    let badgeNotaris = document.getElementById("calcBadgeNotaris");
+    let previewDebiturBox = document.getElementById("calcDebiturPreview");
+    let txtNamaDebitur = document.getElementById("txtCalcNamaDebitur");
+
+    if (badgeNotaris) badgeNotaris.innerText = notarisVal;
+    if (previewDebiturBox && txtNamaDebitur) {
+      if (namaDebitur) {
+        txtNamaDebitur.innerText = namaDebitur;
+        previewDebiturBox.classList.remove("d-none");
+      } else {
+        previewDebiturBox.classList.add("d-none");
+      }
+    }
+
+    let selectedCustomFeesObj = {};
+    document.querySelectorAll(".chk-calc-custom").forEach(chk => {
+      let feeId = chk.getAttribute("data-fee-id");
+      if (feeId) {
+        selectedCustomFeesObj[feeId] = chk.checked;
+      }
+    });
+
+    let params = {
+      notaris: notarisVal,
+      plafon: getUnformattedNumber(document.getElementById("calcPlafon").value),
+      nilaiHt: getUnformattedNumber(document.getElementById("calcNilaiHt").value),
+      nilaiFidusia: getUnformattedNumber(document.getElementById("calcNilaiFidusia").value),
+      isPk: document.getElementById("chkCalcPk") ? document.getElementById("chkCalcPk").checked : false,
+      isApht: document.getElementById("chkCalcApht") ? document.getElementById("chkCalcApht").checked : false,
+      isFidusia: document.getElementById("chkCalcFidusia") ? document.getElementById("chkCalcFidusia").checked : false,
+      selectedCustomFees: selectedCustomFeesObj
+    };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          let d = res.data;
+          let htmlRincian = "";
+
+          if (d.rincian && d.rincian.length > 0) {
+            d.rincian.forEach(item => {
+              htmlRincian += `<div class="d-flex justify-content-between py-1 border-bottom"><span>${item.nama}</span><span class="fw-bold">${formatRupiah(item.nominal)}</span></div>`;
+            });
+          } else {
+            htmlRincian = `<div class="text-muted fst-italic py-3 text-center">Belum ada item biaya yang dihitung.</div>`;
+          }
+
+          let boxRincian = document.getElementById("calcBoxRincian");
+          let totalEstimasi = document.getElementById("calcTotalEstimasi");
+          if (boxRincian) boxRincian.innerHTML = htmlRincian;
+          if (totalEstimasi) totalEstimasi.innerText = formatRupiah(d.totalBiaya);
+
+          window.lastSimulasiResult = d;
+        }
+      })
+      .hitungBiayaNotarisOtomatis(params);
+  }
+
+  function terapkanHasilKeFormInput() {
+    if (!window.lastSimulasiResult || window.lastSimulasiResult.totalBiaya === 0) {
+      Swal.fire('Info', 'Hitung simulasi biaya terlebih dahulu!', 'info');
+      return;
+    }
+
+    let d = window.lastSimulasiResult;
+    let notarisVal = document.getElementById("calcNotaris") ? document.getElementById("calcNotaris").value : "";
+    let plafonVal = document.getElementById("calcPlafon") ? document.getElementById("calcPlafon").value : "";
+    let namaDebiturVal = document.getElementById("calcNamaDebitur") ? document.getElementById("calcNamaDebitur").value.trim() : "";
+
+    if (!userSessionGlobal) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Silakan Login Terlebih Dahulu 🔑',
+        text: 'Hasil simulasi tersimpan. Silakan masuk ke akun Anda untuk menyalin nominal ini ke Form Input.',
+        confirmButtonText: 'Ke Halaman Login',
+        confirmButtonColor: '#1F3864'
+      }).then(() => {
+        switchLoginView('login');
+      });
+      return;
+    }
+
+    bukaTabHalaman('page-input');
+
+    let inputNotaris = document.getElementById("inputNotaris");
+    let inputPlafon = document.getElementById("inputPlafon");
+    let inputNominal = document.getElementById("inputNominal");
+    let inputNama = document.getElementById("inputNamaDebitur");
+
+    if (inputNotaris && notarisVal) inputNotaris.value = notarisVal;
+    if (inputPlafon && plafonVal) inputPlafon.value = plafonVal;
+    if (inputNominal) inputNominal.value = new Intl.NumberFormat('id-ID').format(d.totalBiaya);
+    if (inputNama && namaDebiturVal) inputNama.value = namaDebiturVal;
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Hasil Diterapkan! 🚀',
+      text: 'Total estimasi Rp ' + new Intl.NumberFormat('id-ID').format(d.totalBiaya) + ' telah disalin ke Form Input.',
+      timer: 2000,
+      showConfirmButton: false
+    });
+  }
+
+  function bagikanSimulasiWA_Teks() {
+    if (!window.lastSimulasiResult || window.lastSimulasiResult.totalBiaya === 0) {
+      Swal.fire('Info', 'Hitung simulasi biaya terlebih dahulu!', 'info');
+      return;
+    }
+
+    let d = window.lastSimulasiResult;
+    let notarisVal = document.getElementById("calcNotaris").value;
+    let namaDebitur = document.getElementById("calcNamaDebitur") ? document.getElementById("calcNamaDebitur").value.trim() : "";
+
+    let msg = `*📊 SIMULASI BIAYA NOTARIS*\n`;
+    if (namaDebitur) msg += `👤 *Debitur:* ${namaDebitur}\n`;
+    msg += `🏛️ *Notaris Target:* ${notarisVal}\n`;
+    msg += `------------------------------------\n`;
+
+    if (d.rincian && d.rincian.length > 0) {
+      d.rincian.forEach(item => {
+        msg += `• ${item.nama}: ${formatRupiah(item.nominal)}\n`;
+      });
+    }
+
+    msg += `------------------------------------\n`;
+    msg += `*TOTAL ESTIMASI: ${formatRupiah(d.totalBiaya)}*\n\n`;
+    msg += `_Pemberitahuan Otomatis Aplikasi Akad Notaris_`;
+
+    let urlWA = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(urlWA, '_blank');
+  }
+
+  function bagikanSimulasiWA_Gambar() {
+    let targetArea = document.getElementById("areaStruikSimulasi");
+    if (!targetArea || !window.lastSimulasiResult || window.lastSimulasiResult.totalBiaya === 0) {
+      Swal.fire('Info', 'Hitung simulasi biaya terlebih dahulu!', 'info');
+      return;
+    }
+
+    Swal.fire({ title: 'Menerbitkan Gambar...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    html2canvas(targetArea, { scale: 2 }).then(canvas => {
+      Swal.close();
+      let imgData = canvas.toDataURL("image/png");
+      
+      let link = document.createElement('a');
+      link.download = `Simulasi_Biaya_Notaris_${new Date().getTime()}.png`;
+      link.href = imgData;
+      link.click();
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Gambar Terunduh! 🖼️',
+        text: 'Struik simulasi berhasil diunduh. Anda dapat melampirkannya langsung ke WhatsApp.',
+        confirmButtonColor: '#25D366',
+        confirmButtonText: '<i class="fa-brands fa-whatsapp me-1"></i> Buka WhatsApp Teks',
+        showCancelButton: true,
+        cancelButtonText: 'Tutup'
+      }).then(res => {
+        if (res.isConfirmed) {
+          bagikanSimulasiWA_Teks();
+        }
+      });
+    });
+  }
+
+  function modalPengaturanTarifNotaris() {
+    Swal.fire({ title: 'Memuat Settingan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        Swal.close();
+        if (!res.success) {
+          Swal.fire('Gagal!', res.pesan, 'error');
+          return;
+        }
+
+        window.currentTarifConfig = res.data;
+        let notarisVal = document.getElementById("calcNotaris") ? document.getElementById("calcNotaris").value : "DEVI ANANJI";
+
+        let renderHtml = `
+          <div class="text-start fs-6 p-1">
+            <div class="mb-3">
+              <label class="fw-bold small">Pilih Notaris Yang Ingin Di-Setting:</label>
+              <select id="swalNotarisSelectCfg" class="form-select fw-bold text-navy" onchange="renderFormConfigTargetNotaris(this.value)">
+                <option value="DEVI ANANJI" ${notarisVal === 'DEVI ANANJI' ? 'selected' : ''}>DEVI ANANJI, SH, M.Kn</option>
+                <option value="DWIE PONNY S" ${notarisVal === 'DWIE PONNY S' ? 'selected' : ''}>DWIE PONNY SULISTIYAN, SH, M.Kn</option>
+                <option value="JULI CRISTIE" ${notarisVal === 'JULI CRISTIE' ? 'selected' : ''}>JULI CRISTIE, SH, M.Kn</option>
+              </select>
+            </div>
+
+            <div id="containerConfigForm"></div>
+          </div>
+        `;
+
+        Swal.fire({
+          title: '⚙️ Pengaturan Tarif Tiering & Persentase Notaris',
+          width: '800px',
+          html: renderHtml,
+          showCancelButton: true,
+          confirmButtonText: 'Simpan Settingan 💾',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#1F3864',
+          didOpen: () => {
+            renderFormConfigTargetNotaris(document.getElementById("swalNotarisSelectCfg").value);
+          },
+          preConfirm: () => {
+            return kumpulkanDataFormConfig();
+          }
+        }).then(res => {
+          if (res.isConfirmed && res.value) {
+            Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            
+            google.script.run
+              .withSuccessHandler(function(r) {
+                if (r.success) {
+                  Swal.fire('Berhasil!', r.pesan, 'success');
+                  muatFormKalkulatorNotaris();
+                } else {
+                  Swal.fire('Gagal!', r.pesan, 'error');
+                }
+              })
+              .simpanTarifSettingsServer(res.value);
+          }
+        });
+      })
+      .getTarifSettingsServer();
+  }
+
+  function renderFormConfigTargetNotaris(notarisKey) {
+    let cfg = window.currentTarifConfig[notarisKey] || {};
+    let container = document.getElementById("containerConfigForm");
+    if (!container) return;
+
+    let html = `
+      <!-- TIERING PK -->
+      <div class="card bg-light p-3 border mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-layer-group me-1"></i> Tiering Perjanjian Kredit (PK)</h6>
+          <button type="button" class="btn btn-xs btn-outline-primary fw-bold" onclick="tambahRowTier('boxTierPk')">
+            <i class="fa-solid fa-plus me-1"></i> Tambah Tier PK
+          </button>
+        </div>
+        <div id="boxTierPk">
+          ${renderTierRows(cfg.pkTiers || [])}
+        </div>
+      </div>
+
+      <!-- TIERING APHT -->
+      <div class="card bg-light p-3 border mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-layer-group me-1"></i> Tiering APHT</h6>
+          <button type="button" class="btn btn-xs btn-outline-primary fw-bold" onclick="tambahRowTier('boxTierApht')">
+            <i class="fa-solid fa-plus me-1"></i> Tambah Tier APHT
+          </button>
+        </div>
+        <div id="boxTierApht">
+          ${renderTierRows(cfg.aphtTiers || [])}
+        </div>
+      </div>
+
+      <!-- TIERING FIDUSIA -->
+      <div class="card bg-light p-3 border mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-layer-group me-1"></i> Tiering Fidusia</h6>
+          <button type="button" class="btn btn-xs btn-outline-primary fw-bold" onclick="tambahRowTier('boxTierFidusia')">
+            <i class="fa-solid fa-plus me-1"></i> Tambah Tier Fidusia
+          </button>
+        </div>
+        <div id="boxTierFidusia">
+          ${renderTierRows(cfg.fidusiaTiers || [])}
+        </div>
+      </div>
+
+      <!-- JASA FIXED RATE & ASPEK BIAYA CUSTOM -->
+      <div class="card bg-light p-3 border">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-tags me-1"></i> Jasa Fixed Rate / Aspek Biaya Lainnya</h6>
+          <button type="button" class="btn btn-xs btn-outline-success fw-bold" onclick="tambahRowCustomFee()">
+            <i class="fa-solid fa-plus me-1"></i> Tambah Aspek Biaya Baru
+          </button>
+        </div>
+        <div id="boxCustomFees">
+          ${renderCustomFeeRows(cfg.customFees || [])}
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  function renderTierRows(tiers) {
+    let html = "";
+    tiers.forEach((t) => {
+      html += `
+        <div class="row g-2 align-items-center mb-1 tier-item-row">
+          <div class="col-5">
+            <input type="text" class="form-control form-control-sm cfg-tier-max" placeholder="Max Nominal (Rp)" value="${t.max}">
+          </div>
+          <div class="col-3">
+            <select class="form-select form-select-sm cfg-tier-type">
+              <option value="fixed" ${t.type === 'fixed' ? 'selected' : ''}>Fixed (Rp)</option>
+              <option value="percent" ${t.type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+            </select>
+          </div>
+          <div class="col-3">
+            <input type="text" class="form-control form-control-sm cfg-tier-val" placeholder="Nilai (Rp / %)" value="${t.val}">
+          </div>
+          <div class="col-1 text-end">
+            <button type="button" class="btn btn-xs text-danger p-0" onclick="hapusRowTier(this)" title="Hapus Tier">
+              <i class="fa-solid fa-trash fs-6"></i>
+            </button>
+          </div>
+        </div>`;
+    });
+    return html;
+  }
+
+  function tambahRowTier(boxId) {
+    let box = document.getElementById(boxId);
+    if (!box) return;
+    let html = `
+      <div class="row g-2 align-items-center mb-1 tier-item-row">
+        <div class="col-5">
+          <input type="text" class="form-control form-control-sm cfg-tier-max" placeholder="Max Nominal (Rp)" value="999999999999">
+        </div>
+        <div class="col-3">
+          <select class="form-select form-select-sm cfg-tier-type">
+            <option value="fixed">Fixed (Rp)</option>
+            <option value="percent">Persen (%)</option>
+          </select>
+        </div>
+        <div class="col-3">
+          <input type="text" class="form-control form-control-sm cfg-tier-val" placeholder="Nilai (Rp / %)" value="0">
+        </div>
+        <div class="col-1 text-end">
+          <button type="button" class="btn btn-xs text-danger p-0" onclick="hapusRowTier(this)" title="Hapus Tier">
+            <i class="fa-solid fa-trash fs-6"></i>
+          </button>
+        </div>
+      </div>`;
+    box.insertAdjacentHTML('beforeend', html);
+  }
+
+  function hapusRowTier(btn) {
+    let row = btn.closest('.tier-item-row');
+    if (row) row.remove();
+  }
+
+  function renderCustomFeeRows(customFees) {
+    let html = "";
+    customFees.forEach(f => {
+      html += `
+        <div class="row g-2 align-items-center mb-1 custom-fee-row" data-id="${f.id}">
+          <div class="col-5">
+            <input type="text" class="form-control form-control-sm cfg-fee-nama" placeholder="Nama Aspek Biaya" value="${f.nama}">
+          </div>
+          <div class="col-3">
+            <select class="form-select form-select-sm cfg-fee-type">
+              <option value="fixed" ${f.type === 'fixed' ? 'selected' : ''}>Fixed (Rp)</option>
+              <option value="percent" ${f.type === 'percent' ? 'selected' : ''}>Persen (%)</option>
+            </select>
+          </div>
+          <div class="col-3">
+            <input type="text" class="form-control form-control-sm cfg-fee-val" placeholder="Nilai (Rp / %)" value="${f.val}">
+          </div>
+          <div class="col-1 text-end">
+            <button type="button" class="btn btn-xs text-danger p-0" onclick="hapusRowCustomFee(this)" title="Hapus Aspek Biaya">
+              <i class="fa-solid fa-trash fs-6"></i>
+            </button>
+          </div>
+        </div>`;
+    });
+    return html;
+  }
+
+  function tambahRowCustomFee() {
+    let box = document.getElementById("boxCustomFees");
+    if (!box) return;
+    let newId = "fee_" + new Date().getTime();
+    let html = `
+      <div class="row g-2 align-items-center mb-1 custom-fee-row" data-id="${newId}">
+        <div class="col-5">
+          <input type="text" class="form-control form-control-sm cfg-fee-nama" placeholder="Ketik Nama Biaya" value="">
+        </div>
+        <div class="col-3">
+          <select class="form-select form-select-sm cfg-fee-type">
+            <option value="fixed">Fixed (Rp)</option>
+            <option value="percent">Persen (%)</option>
+          </select>
+        </div>
+        <div class="col-3">
+          <input type="text" class="form-control form-control-sm cfg-fee-val" placeholder="Nilai (Rp / %)" value="0">
+        </div>
+        <div class="col-1 text-end">
+          <button type="button" class="btn btn-xs text-danger p-0" onclick="hapusRowCustomFee(this)" title="Hapus Aspek Biaya">
+            <i class="fa-solid fa-trash fs-6"></i>
+          </button>
+        </div>
+      </div>`;
+    box.insertAdjacentHTML('beforeend', html);
+  }
+
+  function hapusRowCustomFee(btn) {
+    let row = btn.closest('.custom-fee-row');
+    if (row) row.remove();
+  }
+
+  function kumpulkanDataFormConfig() {
+    let targetNotaris = document.getElementById("swalNotarisSelectCfg").value;
+    let fullConfig = window.currentTarifConfig || {};
+
+    function parseTierBox(boxId) {
+      let list = [];
+      document.querySelectorAll(`#${boxId} .tier-item-row`).forEach(row => {
+        let maxVal = parseFloat(row.querySelector(".cfg-tier-max").value) || 0;
+        let typeVal = row.querySelector(".cfg-tier-type").value;
+        let valVal = parseFloat(row.querySelector(".cfg-tier-val").value) || 0;
+        if (maxVal > 0) {
+          list.push({ max: maxVal, type: typeVal, val: valVal });
+        }
+      });
+      return list;
+    }
+
+    function parseCustomFees() {
+      let list = [];
+      document.querySelectorAll(`#boxCustomFees .custom-fee-row`).forEach(row => {
+        let idVal = row.getAttribute('data-id') || ("fee_" + Math.random().toString(36).substr(2, 5));
+        let namaVal = row.querySelector(".cfg-fee-nama").value.trim();
+        let typeVal = row.querySelector(".cfg-fee-type").value;
+        let valVal = parseFloat(row.querySelector(".cfg-fee-val").value) || 0;
+        if (namaVal) {
+          list.push({ id: idVal, nama: namaVal, type: typeVal, val: valVal });
+        }
+      });
+      return list;
+    }
+
+    fullConfig[targetNotaris] = {
+      pkTiers: parseTierBox("boxTierPk"),
+      aphtTiers: parseTierBox("boxTierApht"),
+      fidusiaTiers: parseTierBox("boxTierFidusia"),
+      customFees: parseCustomFees()
+    };
+
+    return fullConfig;
+  }
+</script>

@@ -1,0 +1,1358 @@
+<!-- ==========================================
+// PAGE REKAP HTML
+// 1. Feature: Multi-Criteria Filter & Search Bar (Debitur, Skim, Notaris, Status Penampungan)
+// 2. Feature: Dynamic Responsive Table Rekapitulasi Transaksi Akad
+// 3. Feature: Popup Detail Complete Transaksi Akad Notaris (Tampilan Coret & Revisi Nominal)
+// 4. Feature: Transaksikan Pelimpahan Dana + Interactive Coret Item, Edit Nominal Lama Tercoret, & Note
+// 5. Feature: Tombol & Modal Pembatalan / Rollback Pelimpahan Dana (Log Tetap Tersimpan + Alasan)
+// 6. Feature: Modal Log History Audit Transaksi Lengkap
+// 7. Feature: Modal Full Edit Data Transaksi & Hapus Rekap
+// 8. Feature: Direct WhatsApp Quick Notification & Cetak PDF Laporan
+// ========================================== -->
+
+<div class="card shadow-sm border-0 p-3 p-md-4 bg-white">
+  
+  <!-- SEARCH & FILTER BAR -->
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-3">
+      <div class="input-group">
+        <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+        <input type="text" class="form-control border-start-0" id="searchKeyword" placeholder="Cari Debitur / Skim..." onkeyup="jalankanFilterData()">
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <select class="form-select" id="filterNotaris" onchange="jalankanFilterData()">
+        <option value="">-- Semua Notaris --</option>
+        <option value="DEVI ANANJI">DEVI ANANJI, SH, M.Kn</option>
+        <option value="DWIE PONNY S">DWIE PONNY SULISTIYAN, SH, M.Kn</option>
+        <option value="JULI CRISTIE">JULI CRISTIE, SH, M.Kn</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select class="form-select" id="filterStatusPenampungan" onchange="jalankanFilterData()">
+        <option value="">-- Semua Status --</option>
+        <option value="Dalam Penampungan">Dalam Penampungan</option>
+        <option value="Sudah Ditransaksikan">Sudah Ditransaksikan</option>
+      </select>
+    </div>
+    <!-- TOMBOL REFRESH & CETAK PDF -->
+    <div class="col-12 col-md-4 d-flex gap-2">
+      <button class="btn btn-outline-secondary w-50" onclick="muatDataTransaksiServer()">
+        <i class="fa-solid fa-rotate me-1"></i> Refresh
+      </button>
+      <button class="btn btn-danger w-50 fw-bold shadow-sm" onclick="cetakLaporanPDF()">
+        <i class="fa-solid fa-file-pdf me-1"></i> Cetak PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- TABEL REKAP BIAYA -->
+  <div class="table-responsive-custom">
+    <table class="table table-hover align-middle border mb-0">
+      <thead class="table-navy text-white text-center small">
+        <tr>
+          <th style="width: 35px;">No</th>
+          <th style="width: 110px;">Notaris</th>
+          <th style="width: 200px;">Debitur & Akad</th>
+          <th style="width: 100px;">Plafon</th>
+          <th style="width: 170px;">Biaya & Rincian</th>
+          <th style="width: 120px;">Status</th>
+          <th style="width: 80px;">Riwayat</th>
+          <th style="width: 135px;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabelBodyRekap" class="small">
+        <tr><td colspan="8" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i> Memuat data transaksi...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- SCRIPT LOGIC KHUSUS PAGE REKAP & MODALS REKAP -->
+<script>
+  // Helper: Parse String Uraian Biaya ke Array Objek Terstruktur
+  function parseUraianBiayaItems(uraianStr) {
+    if (!uraianStr || uraianStr === '-') return [];
+    let rawItems = uraianStr.split(',');
+    let parsed = [];
+
+    rawItems.forEach((part, idx) => {
+      let text = part.trim();
+      if (!text) return;
+
+      let isCancelled = text.startsWith('[BATAL]') || text.startsWith('[CORET]');
+      let cleanText = text.replace(/^\[(BATAL|CORET)\]\s*/i, '');
+
+      // Cek format revisi nominal: "Nama Biaya (~~Rp 500.000~~ -> Rp 400.000)"
+      let revMatch = cleanText.match(/^(.*?)\s*\(~~Rp\s*([\d\.,]+)~~\s*->\s*Rp\s*([\d\.,]+)\)$/i);
+      if (revMatch) {
+        let nama = revMatch[1].trim();
+        let nomLama = parseFloat(revMatch[2].replace(/\./g, '').replace(',', '.')) || 0;
+        let nomBaru = parseFloat(revMatch[3].replace(/\./g, '').replace(',', '.')) || 0;
+        parsed.push({
+          idx: idx,
+          nama: nama,
+          nominalAwal: nomLama,
+          nominalSaatIni: nomBaru,
+          isCancelled: isCancelled
+        });
+        return;
+      }
+
+      // Cek format standar: "Nama Biaya (Rp 500.000)"
+      let stdMatch = cleanText.match(/^(.*?)\s*\(Rp\s*([\d\.,]+)\)$/i);
+      if (stdMatch) {
+        let nama = stdMatch[1].trim();
+        let nom = parseFloat(stdMatch[2].replace(/\./g, '').replace(',', '.')) || 0;
+        parsed.push({
+          idx: idx,
+          nama: nama,
+          nominalAwal: nom,
+          nominalSaatIni: nom,
+          isCancelled: isCancelled
+        });
+      } else {
+        // Jika teks biasa tanpa nominal dalam kurung
+        parsed.push({
+          idx: idx,
+          nama: cleanText,
+          nominalAwal: 0,
+          nominalSaatIni: 0,
+          isCancelled: isCancelled
+        });
+      }
+    });
+
+    return parsed;
+  }
+
+  // Helper: Format Tampilan HTML untuk Uraian Biaya (Mendukung Coret & Nominal Lama Tercoret)
+  function formatUraianItemHTML(rawItemText) {
+    let text = rawItemText.trim();
+    let isCancelled = text.startsWith('[BATAL]') || text.startsWith('[CORET]');
+    let cleanText = text.replace(/^\[(BATAL|CORET)\]\s*/i, '');
+
+    let revMatch = cleanText.match(/^(.*?)\s*\(~~Rp\s*([\d\.,]+)~~\s*->\s*Rp\s*([\d\.,]+)\)$/i);
+    if (revMatch) {
+      let nama = revMatch[1].trim();
+      let nomLama = revMatch[2];
+      let nomBaru = revMatch[3];
+      if (isCancelled) {
+        return `<s class="text-danger">${nama} (Rp ${nomBaru})</s> <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:0.65rem;">Dibatalkan</span>`;
+      }
+      return `<span>${nama}</span> <span class="ms-1"><s class="text-muted small">Rp ${nomLama}</s> <strong class="text-primary">Rp ${nomBaru}</strong></span>`;
+    }
+
+    let stdMatch = cleanText.match(/^(.*?)\s*\(Rp\s*([\d\.,]+)\)$/i);
+    if (stdMatch) {
+      let nama = stdMatch[1].trim();
+      let nom = stdMatch[2];
+      if (isCancelled) {
+        return `<s class="text-danger">${nama} (Rp ${nom})</s> <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:0.65rem;">Dibatalkan</span>`;
+      }
+      return `<span>${nama}</span> <strong class="text-navy">Rp ${nom}</strong>`;
+    }
+
+    return isCancelled
+      ? `<s class="text-danger">${cleanText}</s> <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:0.65rem;">Dibatalkan</span>`
+      : `<span>${cleanText}</span>`;
+  }
+
+  function muatDataTransaksiServer() {
+    google.script.run.withSuccessHandler(function(res) {
+      if(res.success) {
+        datasetGlobal = res.data;
+        summaryGlobal = res.summary;
+
+        renderKpiCards(summaryGlobal);
+        renderTabelRekap(datasetGlobal);
+      }
+    }).getSemuaData();
+  }
+
+  function renderTabelRekap(data) {
+    let tbody = document.getElementById("tabelBodyRekap");
+    if(!tbody) return;
+    if(!data || data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Tidak ada data transaksi.</td></tr>';
+      return;
+    }
+
+    let html = "";
+    data.forEach((item, idx) => {
+      let tglAkadShow = formatTglTampil(item.tglAkad);
+      let targetSelesaiShow = formatTglTampil(item.targetSelesai);
+
+      let colDebiturAkad = `
+        <div class="fw-bold text-navy" style="cursor:pointer;" onclick="modalDetailTransaksi('${item.id}')" title="Klik untuk lihat detail transaksi">
+          ${item.namaDebitur}
+        </div>
+        <div class="text-muted" style="font-size:0.75rem;">
+          <span class="badge bg-secondary me-1 mb-1">${item.skimKredit || '-'}</span>
+          <div><i class="fa-regular fa-calendar me-1 text-primary"></i><b>Akad:</b> ${tglAkadShow}</div>
+          <div class="text-danger fw-semibold"><i class="fa-regular fa-calendar-check me-1"></i><b>Target:</b> ${targetSelesaiShow}</div>
+        </div>
+      `;
+
+      let colNotaris = `
+        <div style="cursor:pointer;" onclick="modalDetailTransaksi('${item.id}')" title="Klik lihat detail transaksi">
+          <span class="fw-bold text-navy text-decoration-underline">${item.sheetName}</span>
+          <i class="fa-solid fa-circle-info text-primary ms-1" style="font-size:0.8rem;"></i>
+        </div>
+      `;
+
+      let colBiaya = "";
+      if (item.nominalDitransaksikan > 0) {
+        colBiaya = `
+          <div><s class="text-muted">${formatRupiah(item.nominal)}</s></div>
+          <div class="fw-bold text-danger" title="Sisa Belum Ditransaksikan">Sisa: ${formatRupiah(item.sisaNominal)}</div>
+          <small class="text-success fw-semibold">(Trx: ${formatRupiah(item.nominalDitransaksikan)})</small>
+        `;
+      } else {
+        colBiaya = `<div class="fw-bold text-navy">${formatRupiah(item.nominal)}</div>`;
+      }
+
+      let badgePenampungan = item.statusPenampungan === "Sudah Ditransaksikan" 
+        ? '<span class="badge badge-ditransaksikan px-2 py-1 mb-1 d-block">Ditransaksikan</span>' 
+        : (item.nominalDitransaksikan > 0 
+            ? '<span class="badge bg-info text-dark px-2 py-1 mb-1 d-block">Parsial</span>' 
+            : '<span class="badge badge-penampungan px-2 py-1 mb-1 d-block">Penampungan</span>');
+
+      let badgeBerkas = item.statusBerkas === "Selesai" 
+        ? '<span class="badge badge-selesai px-2 py-1 d-block">Selesai</span>' 
+        : '<span class="badge badge-progress px-2 py-1 d-block">In Progress</span>';
+
+      let colStatus = `<div>${badgePenampungan}${badgeBerkas}</div>`;
+
+      html += `<tr>
+        <td class="text-center fw-bold">${idx + 1}</td>
+        <td>${colNotaris}</td>
+        <td>${colDebiturAkad}</td>
+        <td class="text-end fw-semibold">${formatRupiah(item.plafon || 0)}</td>
+        <td class="text-end">${colBiaya}</td>
+        <td class="text-center">${colStatus}</td>
+        <td class="text-center">
+          <button class="btn btn-sm btn-outline-info" onclick="modalLihatRiwayat('${item.id}')" title="Lihat Log Riwayat Lengkap">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </button>
+        </td>
+        <td class="text-center">
+          <div class="btn-group btn-group-sm">
+            ${item.sisaNominal > 0 ? `<button class="btn btn-success" onclick="modalTransaksikanDana('${item.id}')" title="Transaksikan Pelimpahan"><i class="fa-solid fa-money-bill-transfer"></i></button>` : ''}
+            ${item.nominalDitransaksikan > 0 ? `<button class="btn btn-warning text-dark" onclick="modalBatalkanPelimpahan('${item.id}')" title="Batalkan / Rollback Pelimpahan"><i class="fa-solid fa-rotate-left"></i></button>` : ''}
+            <button class="btn btn-outline-primary" onclick="modalKirimUlangEmail('${item.id}', '${item.namaDebitur}')" title="Kirim Ulang Email Notaris"><i class="fa-solid fa-paper-plane"></i></button>
+            <button class="btn btn-outline-secondary" onclick="modalEditFull('${item.id}')" title="Edit / Hapus"><i class="fa-solid fa-pen"></i></button>
+          </div>
+        </td>
+      </tr>`;
+    });
+    tbody.innerHTML = html;
+  }
+
+  function jalankanFilterData() {
+    let kw = document.getElementById("searchKeyword").value.toLowerCase();
+    let notaris = document.getElementById("filterNotaris").value;
+    let stPenampungan = document.getElementById("filterStatusPenampungan").value;
+
+    let filtered = datasetGlobal.filter(item => {
+      let matchKw = (item.namaDebitur && item.namaDebitur.toLowerCase().includes(kw)) ||
+                    (item.uraianBiaya && item.uraianBiaya.toLowerCase().includes(kw)) ||
+                    (item.skimKredit && item.skimKredit.toLowerCase().includes(kw));
+      let matchNotaris = notaris === "" || item.sheetName === notaris || item.sheetName.includes(notaris);
+      let matchPenampungan = stPenampungan === "" || item.statusPenampungan === stPenampungan;
+      return matchKw && matchNotaris && matchPenampungan;
+    });
+
+    renderTabelRekap(filtered);
+  }
+
+  function renderKpiCards(summary) {
+    if (!summary) return;
+
+    let elGrandTotal = document.getElementById("kpiGrandTotal");
+    let elPending = document.getElementById("kpiPending");
+    let elDitransaksikan = document.getElementById("kpiDitransaksikan");
+    let elDanaEstim = document.getElementById("kpiDanaEstim");
+    let elDetailNotaris = document.getElementById("kpiDetailPerNotaris");
+    let elDetailPendingNotaris = document.getElementById("kpiDetailPendingPerNotaris");
+    let elTotalAkad = document.getElementById("kpiTotalAkad");
+    let elTimestampEstim = document.getElementById("kpiTimestampEstim");
+    let elStatusSelisih = document.getElementById("kpiStatusSelisih");
+
+    if (elGrandTotal) elGrandTotal.innerText = isKpiShowNominal ? formatRupiah(summary.GRAND_TOTAL) : "Rp ***";
+    if (elPending) elPending.innerText = isKpiShowNominal ? formatRupiah(summary.TOTAL_PENDING) : "Rp ***";
+    if (elDitransaksikan) elDitransaksikan.innerText = isKpiShowNominal ? formatRupiah(summary.TOTAL_DITANSAKSIKAN) : "Rp ***";
+    if (elDanaEstim) elDanaEstim.innerText = isKpiShowNominal ? formatRupiah(summary.DANA_ESTIM) : "Rp ***";
+
+    if (elDetailNotaris && summary.PER_NOTARIS) {
+      let detailArr = [];
+      for (let notaris in summary.PER_NOTARIS) {
+        let namaSingkat = notaris.split(' ')[0];
+        let val = isKpiShowNominal ? formatRupiah(summary.PER_NOTARIS[notaris]) : "Rp ***";
+        detailArr.push(`${namaSingkat}: ${val}`);
+      }
+      elDetailNotaris.innerText = detailArr.join(" | ");
+    }
+
+    if (elDetailPendingNotaris && summary.PER_NOTARIS_PENDING) {
+      let detailPendingArr = [];
+      for (let notaris in summary.PER_NOTARIS_PENDING) {
+        let namaSingkat = notaris.split(' ')[0];
+        let val = isKpiShowNominal ? formatRupiah(summary.PER_NOTARIS_PENDING[notaris]) : "Rp ***";
+        detailPendingArr.push(`${namaSingkat}: ${val}`);
+      }
+      elDetailPendingNotaris.innerText = detailPendingArr.join(" | ");
+    }
+
+    if (elTotalAkad) elTotalAkad.innerText = `${summary.TOTAL_AKAD || 0} Transaksi Debitur`;
+    if (elTimestampEstim) elTimestampEstim.innerText = `Estim per ${summary.TIMESTAMP_ESTIM || '-'}`;
+
+    if (elStatusSelisih) {
+      let selisih = (summary.DANA_ESTIM || 0) - (summary.TOTAL_PENDING || 0);
+      if (selisih === 0) {
+        elStatusSelisih.innerHTML = `<span class="badge bg-success">Balanced</span>`;
+      } else if (selisih > 0) {
+        elStatusSelisih.innerHTML = `<span class="badge bg-info text-dark">Surplus ${formatRupiah(selisih)}</span>`;
+      } else {
+        elStatusSelisih.innerHTML = `<span class="badge bg-danger">Selisih ${formatRupiah(Math.abs(selisih))}</span>`;
+      }
+    }
+  }
+
+  function toggleKpiNominal(checked) {
+    isKpiShowNominal = checked;
+    let lbl = document.getElementById("lblSwitchKpi");
+    if (lbl) {
+      lbl.innerHTML = checked 
+        ? `<i class="fa-solid fa-eye me-1"></i> Nominal ON` 
+        : `<i class="fa-solid fa-eye-slash me-1 text-danger"></i> Nominal OFF`;
+    }
+    if (summaryGlobal) renderKpiCards(summaryGlobal);
+  }
+
+  function formatNomorWA(noHp) {
+    if (!noHp) return '';
+    let clean = noHp.toString().replace(/\D/g, '');
+    if (clean.startsWith('0')) {
+      clean = '62' + clean.slice(1);
+    }
+    return clean;
+  }
+
+  function kirimPesanWA(id) {
+    let item = typeof datasetGlobal !== 'undefined' ? datasetGlobal.find(x => x.id === id) : null;
+    if (!item) return;
+
+    let safeNama = (item.namaDebitur || '-').replace(/'/g, "\\'");
+
+    Swal.fire({
+      title: 'Kirim WhatsApp 🟢',
+      html: `
+        <div class="text-start fs-6">
+          <p class="small text-muted mb-2">Masukkan nomor WhatsApp Notaris target untuk debitur <b>${safeNama}</b>:</p>
+          <div class="mb-3">
+            <label class="fw-bold small mb-1">Nomor WhatsApp Target:</label>
+            <input id="swalNoWA" type="tel" class="form-control" placeholder="Contoh: 08112928286">
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Buka WhatsApp 🚀',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#25D366',
+      preConfirm: () => {
+        const noHp = document.getElementById('swalNoWA').value.trim();
+        if (!noHp) {
+          Swal.showValidationMessage('Nomor WhatsApp wajib diisi!');
+        }
+        return noHp;
+      }
+    }).then((res) => {
+      if (res.isConfirmed) {
+        let cleanNoWA = formatNomorWA(res.value);
+        let tglAkadShow = formatTglTampil(item.tglAkad);
+        let nominalTrx = item.nominalDitransaksikan || 0;
+        let totalBiaya = item.nominal || 0;
+        let sisa = item.sisaNominal || 0;
+
+        let msg = `*💸 INFORMASI AKAD & PELIMPAHAN NOTARIS*\n\n` +
+          `Yth. Notaris *${item.sheetName}*,\n` +
+          `Berikut rincian informasi transaksi debitur:\n\n` +
+          `👤 *Nama Debitur:* ${item.namaDebitur}\n` +
+          `📋 *Skim Kredit:* ${item.skimKredit || '-'}\n` +
+          `📅 *Tgl Akad:* ${tglAkadShow}\n` +
+          `💵 *Total Biaya Akad:* ${formatRupiah(totalBiaya)}\n` +
+          `✅ *Sudah Ditransaksikan:* ${formatRupiah(nominalTrx)}\n` +
+          `🔴 *Sisa Belum Ditransaksikan:* ${formatRupiah(sisa)}\n`;
+
+        if (item.uraianBiaya && item.uraianBiaya !== '-') {
+          msg += `📝 *Uraian Biaya:* ${item.uraianBiaya}\n`;
+        }
+
+        msg += `\n_Pemberitahuan Otomatis Aplikasi Akad Notaris_`;
+
+        let urlWA = `https://wa.me/${cleanNoWA}?text=${encodeURIComponent(msg)}`;
+        window.open(urlWA, '_blank');
+      }
+    });
+  }
+
+  function setEstimDateTimeNow() {
+    let now = new Date();
+    let year = now.getFullYear();
+    let month = String(now.getMonth() + 1).padStart(2, '0');
+    let day = String(now.getDate()).padStart(2, '0');
+    let hours = String(now.getHours()).padStart(2, '0');
+    let minutes = String(now.getMinutes()).padStart(2, '0');
+
+    let dateEl = document.getElementById('swalEstimDate');
+    let timeEl = document.getElementById('swalEstimTime');
+    if (dateEl) dateEl.value = `${year}-${month}-${day}`;
+    if (timeEl) timeEl.value = `${hours}:${minutes}`;
+  }
+
+  function modalDetailTransaksi(id) {
+    let item = datasetGlobal.find(x => x.id === id);
+    if (!item) return;
+
+    let tglAkadFormatted = formatTglTampil(item.tglAkad);
+    let targetSelesaiFormatted = formatTglTampil(item.targetSelesai);
+
+    let rincianBiayaArr = (item.uraianBiaya && item.uraianBiaya !== '-') ? item.uraianBiaya.split(',') : [];
+    let rincianBiayaHTML = "";
+    if (rincianBiayaArr.length > 0) {
+      rincianBiayaArr.forEach(b => {
+        let isBatal = b.trim().startsWith('[BATAL]') || b.trim().startsWith('[CORET]');
+        let iconHtml = isBatal 
+          ? '<i class="fa-solid fa-xmark text-danger me-2"></i>' 
+          : '<i class="fa-solid fa-check text-success me-2"></i>';
+        rincianBiayaHTML += `
+          <div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+            <span class="text-secondary">${iconHtml}${formatUraianItemHTML(b)}</span>
+          </div>`;
+      });
+    } else {
+      rincianBiayaHTML = `<div class="text-muted small fst-italic py-1">Tidak ada rincian uraian biaya.</div>`;
+    }
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-file-invoice text-primary me-2"></i>Detail Transaksi Akad Notaris</div>',
+      html: `
+        <div class="text-start fs-6 p-1">
+          <div class="card border-0 bg-light rounded-3 p-3 mb-3 shadow-sm">
+            <div class="row g-2 small">
+              <div class="col-6">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Notaris Penanggung Jawab:</span>
+                <strong class="text-navy fs-6">${item.sheetName}</strong>
+              </div>
+              <div class="col-6 text-end">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Skim Kredit:</span>
+                <span class="badge bg-primary px-2 py-1">${item.skimKredit || '-'}</span>
+              </div>
+              <div class="col-12 border-top pt-2 mt-1">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Nama Debitur / Badan Usaha:</span>
+                <strong class="text-dark fs-6">${item.namaDebitur}</strong>
+              </div>
+              <div class="col-6 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Plafon Kredit:</span>
+                <strong class="text-success fs-6">${formatRupiah(item.plafon || 0)}</strong>
+              </div>
+              <div class="col-6 border-top pt-2 text-end">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Tanggal Akad:</span>
+                <strong class="text-primary"><i class="fa-regular fa-calendar me-1"></i>${tglAkadFormatted}</strong>
+              </div>
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Target Penyelesaian Berkas:</span>
+                <span class="text-danger fw-bold fs-6"><i class="fa-regular fa-calendar-check me-1"></i>${targetSelesaiFormatted}</span>
+              </div>
+              <div class="col-6 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Status Penampungan:</span>
+                <span class="badge bg-warning text-dark">${item.statusPenampungan || 'Dalam Penampungan'}</span>
+              </div>
+              <div class="col-6 border-top pt-2 text-end">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Status Berkas:</span>
+                <span class="badge bg-info text-dark">${item.statusBerkas || 'In Progress'}</span>
+              </div>
+              ${item.catatanAlko && item.catatanAlko !== '-' ? `
+              <div class="col-12 border-top pt-2">
+                <span class="text-muted d-block" style="font-size: 0.75rem;">Catatan Alko:</span>
+                <em class="text-secondary">${item.catatanAlko}</em>
+              </div>` : ''}
+            </div>
+          </div>
+
+          <div class="card border-0 bg-white rounded-3 p-3 shadow-sm border mb-2">
+            <div class="fw-bold text-navy small mb-2"><i class="fa-solid fa-list-check me-1"></i>Rincian Uraian Biaya Notaris:</div>
+            ${rincianBiayaHTML}
+            <div class="d-flex justify-content-between border-top pt-2 mt-2 fw-bold fs-6">
+              <span class="text-navy">TOTAL BIAYA:</span>
+              <span class="text-success fs-5">${formatRupiah(item.nominal || 0)}</span>
+            </div>
+            ${item.nominalDitransaksikan > 0 ? `
+            <div class="d-flex justify-content-between text-muted small mt-1">
+              <span>Sudah Ditransaksikan:</span>
+              <span class="text-primary fw-semibold">${formatRupiah(item.nominalDitransaksikan)}</span>
+            </div>
+            <div class="d-flex justify-content-between text-danger small fw-bold">
+              <span>Sisa Belum Ditransaksikan:</span>
+              <span>${formatRupiah(item.sisaNominal)}</span>
+            </div>` : ''}
+          </div>
+        </div>
+      `,
+      confirmButtonText: '<i class="fa-solid fa-check me-1"></i> Tutup',
+      confirmButtonColor: '#1F3864'
+    });
+  }
+
+  function modalUpdateDanaEstim() {
+    Swal.fire({
+      title: 'Update Dana Estim (Core Banking)',
+      html: `
+        <div class="text-start fs-6">
+          <div class="mb-3">
+            <label class="fw-bold small">Nominal Dana Estim (Rp):</label>
+            <input id="swalEstimVal" type="text" class="form-control form-control-lg fw-bold text-info" placeholder="0" oninput="formatNumberInput(this)">
+          </div>
+          <div class="mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="fw-bold small">Pilih Tanggal & Waktu Update:</label>
+              <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 small" onclick="setEstimDateTimeNow()">
+                <i class="fa-solid fa-clock me-1"></i>Waktu Sekarang
+              </button>
+            </div>
+            <div class="row g-2">
+              <div class="col-7">
+                <input id="swalEstimDate" type="date" class="form-control">
+              </div>
+              <div class="col-5">
+                <input id="swalEstimTime" type="time" class="form-control">
+              </div>
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Simpan',
+      confirmButtonColor: '#0dcaf0',
+      didOpen: () => setEstimDateTimeNow()
+    }).then((res) => {
+      if (res.isConfirmed) {
+        let val = getUnformattedNumber(document.getElementById('swalEstimVal').value);
+        let dateVal = document.getElementById('swalEstimDate').value;
+        let timeVal = document.getElementById('swalEstimTime').value;
+
+        if (!dateVal || !timeVal) {
+          Swal.fire('Gagal!', 'Tanggal dan Waktu wajib dipilih!', 'error');
+          return;
+        }
+
+        let parts = dateVal.split('-');
+        let formattedDate = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        let tsFormatted = `${formattedDate} ${timeVal} WIB`;
+
+        Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.success) {
+              Swal.fire('Berhasil!', r.pesan, 'success');
+              muatDataTransaksiServer();
+            } else {
+              Swal.fire('Gagal!', r ? r.pesan : 'Error server.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .simpanDanaEstim(val, tsFormatted);
+      }
+    });
+  }
+
+  // MODAL LIHAT RIWAYAT & AUDIT LOG (DENGAN HIGHLIGHT PEMBATALAN & TRANSAKSI)
+  function modalLihatRiwayat(id) {
+    let item = datasetGlobal.find(x => x.id === id);
+    if (!item) return;
+
+    let rawLines = item.diinputOleh ? item.diinputOleh.split('\n') : [];
+    let logListHTML = '';
+
+    if (rawLines.length === 0) {
+      logListHTML = '<div class="text-muted small">Belum ada riwayat aktivitas.</div>';
+    } else {
+      rawLines.forEach((line) => {
+        let cleanLine = line.trim();
+        if (!cleanLine) return;
+
+        let badgeClass = 'bg-secondary';
+        let borderClass = 'border-secondary-subtle';
+        let labelType = 'LOG';
+
+        if (cleanLine.indexOf('PEMBATALAN TRX') !== -1) {
+          badgeClass = 'bg-danger';
+          borderClass = 'border-danger bg-danger-subtle';
+          labelType = 'PEMBATALAN';
+        } else if (cleanLine.indexOf('Trx Rp') !== -1) {
+          badgeClass = 'bg-success';
+          borderClass = 'border-success bg-success-subtle';
+          labelType = 'PELIMPAHAN';
+        } else if (cleanLine.indexOf('Edit') !== -1) {
+          badgeClass = 'bg-warning text-dark';
+          borderClass = 'border-warning';
+          labelType = 'EDIT';
+        } else if (cleanLine.indexOf('Input Baru') !== -1 || cleanLine.indexOf('Excel Import') !== -1) {
+          badgeClass = 'bg-primary';
+          borderClass = 'border-primary';
+          labelType = 'INPUT';
+        }
+
+        logListHTML += `
+          <div class="p-2 mb-2 rounded border ${borderClass} bg-white shadow-sm">
+            <span class="badge ${badgeClass} mb-1" style="font-size:0.65rem;">${labelType}</span>
+            <div class="small text-dark" style="font-family: monospace; line-height: 1.4;">${cleanLine}</div>
+          </div>
+        `;
+      });
+    }
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-clock-rotate-left text-info me-2"></i>Audit Log & Riwayat Transaksi</div>',
+      width: '650px',
+      html: `
+        <div class="text-start fs-6 p-2 bg-light rounded border" style="max-height: 360px; overflow-y: auto;">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <h6 class="fw-bold text-navy mb-0">${item.namaDebitur}</h6>
+            <span class="badge bg-navy">${item.sheetName}</span>
+          </div>
+          <small class="text-muted d-block mb-2">Total Biaya: <b>${formatRupiah(item.nominal)}</b> | Terbayar: <b class="text-success">${formatRupiah(item.nominalDitransaksikan)}</b></small>
+          <hr class="my-2">
+          ${logListHTML}
+        </div>
+      `,
+      confirmButtonText: 'Tutup',
+      confirmButtonColor: '#1F3864'
+    });
+  }
+
+  function modalEditFull(id) {
+    let item = datasetGlobal.find(x => x.id === id);
+    if (!item) return;
+
+    let safeNama = (item.namaDebitur || '').replace(/"/g, '&quot;');
+    let safeSkim = (item.skimKredit !== '-' ? item.skimKredit : '').replace(/"/g, '&quot;');
+    let safeCatatan = (item.catatanAlko !== '-' ? item.catatanAlko : '').replace(/"/g, '&quot;');
+    let safeUraian = (item.uraianBiaya !== '-' ? item.uraianBiaya : '').replace(/"/g, '&quot;');
+
+    Swal.fire({
+      title: 'Edit Data Transaksi',
+      html: `
+        <div class="text-start fs-6">
+          <div class="mb-2">
+            <label class="fw-bold small">Nama Debitur:</label>
+            <input id="swalEditNama" class="form-control" value="${safeNama}">
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="fw-bold small">Skim Kredit:</label>
+              <input id="swalEditSkim" class="form-control" value="${safeSkim}">
+            </div>
+            <div class="col-6">
+              <label class="fw-bold small">Plafon (Rp):</label>
+              <input id="swalEditPlafon" type="text" class="form-control" value="${new Intl.NumberFormat('id-ID').format(item.plafon || 0)}" oninput="formatNumberInput(this)">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Tanggal Akad:</label>
+            <input id="swalEditTglAkad" type="date" class="form-control" value="${item.tglAkad || ''}">
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Target Selesai Berkas:</label>
+            <input id="swalEditTarget" type="date" class="form-control" value="${item.targetSelesai || ''}">
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Rincian / Uraian Biaya:</label>
+            <textarea id="swalEditUraian" class="form-control" rows="2">${safeUraian}</textarea>
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Total Biaya Notaris (Rp):</label>
+            <input id="swalEditNominal" type="text" class="form-control fw-bold text-navy" value="${new Intl.NumberFormat('id-ID').format(item.nominal || 0)}" oninput="formatNumberInput(this)">
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Catatan Alko:</label>
+            <input id="swalEditCatatan" class="form-control" value="${safeCatatan}">
+          </div>
+          <div class="mb-2">
+            <label class="fw-bold small">Status Penampungan:</label>
+            <select id="swalEditStatus" class="form-select">
+              <option value="Dalam Penampungan" ${item.statusPenampungan === 'Dalam Penampungan' ? 'selected' : ''}>Dalam Penampungan</option>
+              <option value="Sudah Ditransaksikan" ${item.statusPenampungan === 'Sudah Ditransaksikan' ? 'selected' : ''}>Sudah Ditransaksikan</option>
+            </select>
+          </div>
+
+          <div class="mb-2 border-top pt-2 mt-2">
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="swalEditChkEmail" onchange="document.getElementById('swalEditContainerEmail').classList.toggle('d-none', !this.checked)">
+              <label class="form-check-label fw-bold small text-navy" for="swalEditChkEmail">
+                <i class="fa-solid fa-paper-plane me-1 text-primary"></i>Kirim Notifikasi Update ke Email Notaris
+              </label>
+            </div>
+            <div id="swalEditContainerEmail" class="d-none mt-2">
+              <input id="swalEditEmailNotaris" type="email" class="form-control form-control-sm" placeholder="Contoh: notaris@gmail.com">
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      showDenyButton: true,
+      confirmButtonText: '<i class="fa-solid fa-floppy-disk me-1"></i> Simpan',
+      denyButtonText: '<i class="fa-solid fa-trash me-1"></i> Hapus',
+      denyButtonColor: '#d33',
+      confirmButtonColor: '#1F3864',
+      preConfirm: () => {
+        let isKirimEmail = document.getElementById('swalEditChkEmail') ? document.getElementById('swalEditChkEmail').checked : false;
+        let emailNotaris = isKirimEmail ? (document.getElementById('swalEditEmailNotaris') ? document.getElementById('swalEditEmailNotaris').value.trim() : '') : '';
+
+        return {
+          id: id,
+          namaDebitur: document.getElementById('swalEditNama').value,
+          skimKredit: document.getElementById('swalEditSkim').value,
+          plafon: getUnformattedNumber(document.getElementById('swalEditPlafon').value),
+          tglAkad: document.getElementById('swalEditTglAkad').value,
+          targetSelesai: document.getElementById('swalEditTarget').value,
+          uraianBiaya: document.getElementById('swalEditUraian').value,
+          nominal: getUnformattedNumber(document.getElementById('swalEditNominal').value),
+          catatanAlko: document.getElementById('swalEditCatatan').value,
+          statusPenampungan: document.getElementById('swalEditStatus').value,
+          kirimEmail: isKirimEmail,
+          emailNotaris: emailNotaris
+        };
+      }
+    }).then((res) => {
+      if (res.isConfirmed && res.value) {
+        let payload = res.value;
+
+        Swal.fire({ title: 'Menyimpan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.success) {
+              Swal.fire('Berhasil!', r.pesan, 'success');
+              muatDataTransaksiServer();
+            } else {
+              Swal.fire('Gagal!', r ? r.pesan : 'Error server saat update.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .simpanEditFull(payload, userSessionGlobal ? userSessionGlobal.username : 'User');
+
+      } else if (res.isDenied) {
+        Swal.fire({
+          title: 'Yakin Hapus Transaksi?',
+          text: "Data debitur " + item.namaDebitur + " beserta seluruh rekap terkait di sheet transaksi akan dihapus permanen!",
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonColor: '#d33',
+          cancelButtonColor: '#6c757d',
+          confirmButtonText: 'Ya, Hapus Semua',
+          cancelButtonText: 'Batal'
+        }).then((delRes) => {
+          if (delRes.isConfirmed) {
+            Swal.fire({ title: 'Menghapus...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            google.script.run
+              .withSuccessHandler(function(r) {
+                if (r && r.success) {
+                  Swal.fire('Terhapus!', r.pesan, 'success');
+                  muatDataTransaksiServer();
+                } else {
+                  Swal.fire('Gagal Hapus!', r ? r.pesan : 'Error server saat hapus.', 'error');
+                }
+              })
+              .withFailureHandler(function(err) {
+                Swal.fire('Error Server!', err.message || err.toString(), 'error');
+              })
+              .hapusTransaksi(id);
+          }
+        });
+      }
+    });
+  }
+
+  // ==========================================
+  // MODAL TRANSAKSIKAN PELIMPAHAN DANA + CHECKLIST CORET & EDIT NOMINAL LAMA TERCORET
+  // ==========================================
+  let activeTrxItemsState = [];
+  let activeTrxSudahDibayar = 0;
+
+  function modalTransaksikanDana(id) {
+    let item = datasetGlobal.find(x => x.id === id);
+    if (!item) return;
+
+    activeTrxSudahDibayar = item.nominalDitransaksikan || 0;
+    activeTrxItemsState = parseUraianBiayaItems(item.uraianBiaya);
+
+    let itemsChecklistHtml = '';
+    if (activeTrxItemsState.length > 0) {
+      activeTrxItemsState.forEach((biayaObj, i) => {
+        let checkedAttr = !biayaObj.isCancelled ? 'checked' : '';
+        let strikeClass = biayaObj.isCancelled ? 'text-decoration-line-through text-danger' : 'text-navy fw-semibold';
+        let disabledInput = biayaObj.isCancelled ? 'disabled' : '';
+        let badgeBatal = biayaObj.isCancelled ? '<span class="badge bg-danger ms-1">Dicoret</span>' : '';
+
+        itemsChecklistHtml += `
+          <div class="d-flex flex-column border rounded p-2 mb-2 bg-white shadow-sm" id="trx_item_row_${i}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="trx_chk_${i}" ${checkedAttr} onchange="toggleTrxItemCoret(${i})">
+                <label class="form-check-label small ${strikeClass}" id="trx_lbl_${i}" for="trx_chk_${i}">
+                  ${biayaObj.nama} ${badgeBatal}
+                </label>
+              </div>
+              <button type="button" class="btn btn-xs ${biayaObj.isCancelled ? 'btn-outline-success' : 'btn-outline-danger'} py-0 px-2" style="font-size:0.7rem;" onclick="toggleButtonCoret(${i})">
+                <i class="fa-solid ${biayaObj.isCancelled ? 'fa-rotate-left' : 'fa-strikethrough'} me-1"></i>${biayaObj.isCancelled ? 'Pulihkan' : 'Coret'}
+              </button>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mt-1">
+              <div class="small text-muted" id="trx_old_nom_${i}" style="font-size:0.72rem;">
+                Nominal Awal: <b>${formatRupiah(biayaObj.nominalAwal)}</b>
+              </div>
+              <div class="input-group input-group-sm" style="max-width: 175px;">
+                <span class="input-group-text bg-light">Rp</span>
+                <input type="text" class="form-control fw-bold text-primary text-end" id="trx_nom_input_${i}" 
+                       value="${new Intl.NumberFormat('id-ID').format(biayaObj.nominalSaatIni)}" 
+                       ${disabledInput}
+                       oninput="onEditTrxItemNominal(${i}, this)">
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    } else {
+      itemsChecklistHtml = `<div class="text-muted small fst-italic p-2 bg-white rounded border">Tidak ada rincian item terpisah.</div>`;
+    }
+
+    let displayCoretHeader = item.nominalDitransaksikan > 0 
+      ? `<s>${formatRupiah(item.nominal)}</s> <span class="text-danger ms-1">Sisa: ${formatRupiah(item.sisaNominal)}</span>` 
+      : `<b>${formatRupiah(item.nominal)}</b>`;
+
+    Swal.fire({
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-money-bill-transfer text-success me-2"></i>Transaksikan Pelimpahan Dana</div>',
+      width: '620px',
+      html: `
+        <div class="text-start fs-6">
+          <div class="p-2 bg-light rounded mb-3 border">
+            <div class="d-flex justify-content-between small">
+              <span class="text-muted">Debitur: <b class="text-navy">${item.namaDebitur}</b></span>
+              <span class="text-muted">Notaris: <b>${item.sheetName}</b></span>
+            </div>
+            <hr class="my-1">
+            <small class="d-block text-muted">Total Biaya Awal: ${displayCoretHeader}</small>
+            <small class="d-block text-muted">Sudah Ditransaksikan: <b class="text-success">${formatRupiah(item.nominalDitransaksikan)}</b></small>
+            <small class="d-block text-muted">Sisa Maksimal Pelimpahan: <b class="text-danger" id="swalTrxSisaDisplay">${formatRupiah(item.sisaNominal)}</b></small>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="fw-bold small text-navy"><i class="fa-solid fa-list-check me-1 text-primary"></i>Checklist & Revisi Nominal Rincian Biaya:</label>
+              <span class="badge bg-primary-subtle text-primary" style="font-size:0.7rem;">Bisa Coret / Ubah Nominal</span>
+            </div>
+            <div class="p-2 bg-light rounded border" style="max-height: 220px; overflow-y: auto;">
+              ${itemsChecklistHtml}
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-1 px-1">
+              <small class="text-muted">Total Biaya Setelah Revisi/Coret:</small>
+              <strong class="text-navy small" id="swalTrxTotalRevisiDisplay">${formatRupiah(item.nominal)}</strong>
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <label class="fw-bold small">Nominal Pelimpahan Saat Ini (Rp):</label>
+            <input id="swalTrxNominal" type="text" class="form-control form-control-lg fw-bold text-success" value="${new Intl.NumberFormat('id-ID').format(item.sisaNominal || 0)}" oninput="formatNumberInput(this)">
+          </div>
+
+          <div class="mb-2">
+            <label class="fw-bold small">Tambah Catatan Pelimpahan (Opsional):</label>
+            <input id="swalTrxNoteTambahan" type="text" class="form-control form-control-sm" placeholder="Contoh: Koreksi biaya HT sesuai tagihan riil notaris...">
+          </div>
+
+          <div class="mb-2">
+            <label class="fw-bold small text-danger"><i class="fa-solid fa-key me-1"></i> Masukkan PIN Konfirmasi (Default: 1234):</label>
+            <input id="swalTrxPIN" type="password" class="form-control" placeholder="****" maxlength="6">
+          </div>
+
+          <div class="mb-2 border-top pt-2 mt-2">
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" id="swalTrxChkEmail" onchange="document.getElementById('swalTrxContainerEmail').classList.toggle('d-none', !this.checked)">
+              <label class="form-check-label fw-bold small text-navy" for="swalTrxChkEmail">
+                <i class="fa-solid fa-paper-plane me-1 text-primary"></i>Kirim Notifikasi Pelimpahan Dana ke Notaris
+              </label>
+            </div>
+            <div id="swalTrxContainerEmail" class="d-none mt-2">
+              <input id="swalTrxEmailNotaris" type="email" class="form-control form-control-sm" placeholder="Contoh: notaris@gmail.com">
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: '<i class="fa-solid fa-check-circle me-1"></i> Konfirmasi & Transaksikan',
+      confirmButtonColor: '#198754',
+      preConfirm: () => {
+        let isKirimEmail = document.getElementById('swalTrxChkEmail') ? document.getElementById('swalTrxChkEmail').checked : false;
+        let emailNotaris = isKirimEmail ? (document.getElementById('swalTrxEmailNotaris') ? document.getElementById('swalTrxEmailNotaris').value.trim() : '') : '';
+        let pin = document.getElementById('swalTrxPIN').value;
+        let noteTambahan = document.getElementById('swalTrxNoteTambahan') ? document.getElementById('swalTrxNoteTambahan').value.trim() : '';
+
+        if (!pin) {
+          Swal.showValidationMessage('PIN Konfirmasi wajib diisi!');
+          return false;
+        }
+
+        // Susun string uraianBiayaBaru yang mempertahankan riwayat coret & nominal lama tercoret
+        let uraianFormattedArr = [];
+        let totalRevisiBiaya = 0;
+
+        activeTrxItemsState.forEach((obj) => {
+          let nomBaruFmt = new Intl.NumberFormat('id-ID').format(obj.nominalSaatIni);
+          let nomAwalFmt = new Intl.NumberFormat('id-ID').format(obj.nominalAwal);
+
+          let labelStr = "";
+          if (obj.nominalSaatIni !== obj.nominalAwal && obj.nominalAwal > 0) {
+            labelStr = `${obj.nama} (~~Rp ${nomAwalFmt}~~ -> Rp ${nomBaruFmt})`;
+          } else if (obj.nominalSaatIni > 0) {
+            labelStr = `${obj.nama} (Rp ${nomBaruFmt})`;
+          } else {
+            labelStr = obj.nama;
+          }
+
+          if (obj.isCancelled) {
+            uraianFormattedArr.push(`[BATAL] ${labelStr}`);
+          } else {
+            uraianFormattedArr.push(labelStr);
+            totalRevisiBiaya += obj.nominalSaatIni;
+          }
+        });
+
+        let finalUraianStr = uraianFormattedArr.length > 0 ? uraianFormattedArr.join(", ") : item.uraianBiaya;
+        let finalTotalBiaya = activeTrxItemsState.length > 0 ? totalRevisiBiaya : item.nominal;
+
+        return {
+          id: id,
+          nominalTransaksikan: getUnformattedNumber(document.getElementById('swalTrxNominal').value),
+          uraianBiayaBaru: finalUraianStr,
+          totalBiayaBaru: finalTotalBiaya,
+          catatanTambahan: noteTambahan,
+          pin: pin,
+          kirimEmail: isKirimEmail,
+          emailNotaris: emailNotaris
+        };
+      }
+    }).then((res) => {
+      if (res.isConfirmed && res.value) {
+        let payload = res.value;
+
+        Swal.fire({ title: 'Memproses Pelimpahan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+        google.script.run
+          .withSuccessHandler(function(r) {
+            if (r && r.success) {
+              Swal.fire('Berhasil!', r.pesan, 'success');
+              muatDataTransaksiServer();
+            } else {
+              Swal.fire('Gagal!', r ? r.pesan : 'Terjadi kesalahan.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .prosesTransaksikanDana(payload, userSessionGlobal ? userSessionGlobal.username : 'User');
+      }
+    });
+  }
+
+  function toggleButtonCoret(idx) {
+    let chk = document.getElementById(`trx_chk_${idx}`);
+    if (chk) {
+      chk.checked = !chk.checked;
+      toggleTrxItemCoret(idx);
+    }
+  }
+
+  function toggleTrxItemCoret(idx) {
+    let chk = document.getElementById(`trx_chk_${idx}`);
+    let lbl = document.getElementById(`trx_lbl_${idx}`);
+    let inputNom = document.getElementById(`trx_nom_input_${idx}`);
+    let rowDiv = document.getElementById(`trx_item_row_${idx}`);
+    let btnCoret = rowDiv ? rowDiv.querySelector('button') : null;
+
+    if (!chk || !activeTrxItemsState[idx]) return;
+
+    let isChecked = chk.checked;
+    activeTrxItemsState[idx].isCancelled = !isChecked;
+
+    if (isChecked) {
+      lbl.className = 'form-check-label small text-navy fw-semibold';
+      lbl.innerHTML = activeTrxItemsState[idx].nama;
+      if (inputNom) inputNom.disabled = false;
+      if (btnCoret) {
+        btnCoret.className = 'btn btn-xs btn-outline-danger py-0 px-2';
+        btnCoret.innerHTML = '<i class="fa-solid fa-strikethrough me-1"></i>Coret';
+      }
+    } else {
+      lbl.className = 'form-check-label small text-decoration-line-through text-danger';
+      lbl.innerHTML = `${activeTrxItemsState[idx].nama} <span class="badge bg-danger ms-1">Dicoret</span>`;
+      if (inputNom) inputNom.disabled = true;
+      if (btnCoret) {
+        btnCoret.className = 'btn btn-xs btn-outline-success py-0 px-2';
+        btnCoret.innerHTML = '<i class="fa-solid fa-rotate-left me-1"></i>Pulihkan';
+      }
+    }
+
+    recalculateTrxModalTotals();
+  }
+
+  function onEditTrxItemNominal(idx, inputEl) {
+    formatNumberInput(inputEl);
+    let valBaru = getUnformattedNumber(inputEl.value);
+    if (!activeTrxItemsState[idx]) return;
+
+    activeTrxItemsState[idx].nominalSaatIni = valBaru;
+
+    let oldNomDiv = document.getElementById(`trx_old_nom_${idx}`);
+    let nomAwal = activeTrxItemsState[idx].nominalAwal;
+    if (oldNomDiv) {
+      if (valBaru !== nomAwal && nomAwal > 0) {
+        oldNomDiv.innerHTML = `Lama: <s class="text-danger">${formatRupiah(nomAwal)}</s> <i class="fa-solid fa-arrow-right text-muted mx-1"></i> <b class="text-primary">Baru</b>`;
+      } else {
+        oldNomDiv.innerHTML = `Nominal Awal: <b>${formatRupiah(nomAwal)}</b>`;
+      }
+    }
+
+    recalculateTrxModalTotals();
+  }
+
+  function recalculateTrxModalTotals() {
+    if (activeTrxItemsState.length === 0) return;
+
+    let totalRevisi = 0;
+    activeTrxItemsState.forEach(obj => {
+      if (!obj.isCancelled) {
+        totalRevisi += obj.nominalSaatIni;
+      }
+    });
+
+    let sisaBaru = Math.max(totalRevisi - activeTrxSudahDibayar, 0);
+
+    let elTotalRev = document.getElementById('swalTrxTotalRevisiDisplay');
+    let elSisaDisp = document.getElementById('swalTrxSisaDisplay');
+    let elInputTrx = document.getElementById('swalTrxNominal');
+
+    if (elTotalRev) elTotalRev.innerText = formatRupiah(totalRevisi);
+    if (elSisaDisp) elSisaDisp.innerText = formatRupiah(sisaBaru);
+    if (elInputTrx) elInputTrx.value = new Intl.NumberFormat('id-ID').format(sisaBaru);
+  }
+
+  // ==========================================
+  // MODAL PEMBATALAN / ROLLBACK TRANSAKSI PELIMPAHAN
+  // ==========================================
+  function modalBatalkanPelimpahan(id) {
+    let item = datasetGlobal.find(x => x.id === id);
+    if (!item) return;
+
+    Swal.fire({ title: 'Memuat Riwayat Pelimpahan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    google.script.run
+      .withSuccessHandler(function(resList) {
+        Swal.close();
+
+        let optionsHtml = `<option value="CUSTOM">-- Batalkan Sebagian / Semua Saldo Terbayar (${formatRupiah(item.nominalDitransaksikan)}) --</option>`;
+        if (resList && resList.success && resList.options.length > 0) {
+          resList.options.forEach(opt => {
+            let matchNom = opt.match(/Trx Rp\s*([\d\.,]+)/i);
+            let nomParsed = matchNom && matchNom[1] ? parseFloat(matchNom[1].replace(/\./g, '').replace(',', '.')) : item.nominalDitransaksikan;
+            optionsHtml += `<option value="${nomParsed}" data-log="${opt.replace(/"/g, '&quot;')}">${opt}</option>`;
+          });
+        }
+
+        Swal.fire({
+          title: '<div class="fs-5 fw-bold text-danger"><i class="fa-solid fa-rotate-left me-2"></i>Pembatalan Transaksi Pelimpahan</div>',
+          width: '560px',
+          html: `
+            <div class="text-start fs-6">
+              <div class="alert alert-warning py-2 px-3 small mb-3">
+                <i class="fa-solid fa-shield-halved me-1"></i> <b>Aman & Tercatat:</b> Pembatalan akan mengembalikan dana ke status Penampungan tanpa menghapus riwayat transaksi sebelumnya.
+              </div>
+
+              <div class="p-2 bg-light rounded border mb-3 small">
+                <div>Debitur: <b class="text-navy">${item.namaDebitur}</b> (${item.sheetName})</div>
+                <div>Saldo Sudah Ditransaksikan: <b class="text-success">${formatRupiah(item.nominalDitransaksikan)}</b></div>
+              </div>
+
+              <div class="mb-2">
+                <label class="fw-bold small mb-1">Pilih Referensi Log Pelimpahan:</label>
+                <select id="swalBatalSelectLog" class="form-select form-select-sm" onchange="onSelectLogBatal(this, ${item.nominalDitransaksikan})">
+                  ${optionsHtml}
+                </select>
+              </div>
+
+              <div class="mb-2">
+                <label class="fw-bold small mb-1">Nominal yang Dibatalkan / Dikembalikan (Rp):</label>
+                <input id="swalBatalNominal" type="text" class="form-control fw-bold text-danger" 
+                       value="${new Intl.NumberFormat('id-ID').format(item.nominalDitransaksikan)}" 
+                       oninput="formatNumberInput(this)">
+              </div>
+
+              <div class="mb-2">
+                <label class="fw-bold small mb-1">Catatan / Alasan Pembatalan <span class="text-danger">*</span>:</label>
+                <textarea id="swalBatalAlasan" class="form-control" rows="2" placeholder="Contoh: Salah input nominal pelimpahan / Penundaan pelimpahan oleh penyelia..." required></textarea>
+              </div>
+
+              <div class="mb-2">
+                <label class="fw-bold small text-danger"><i class="fa-solid fa-key me-1"></i> Masukkan PIN Konfirmasi:</label>
+                <input id="swalBatalPIN" type="password" class="form-control" placeholder="****" maxlength="6">
+              </div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: '<i class="fa-solid fa-rotate-left me-1"></i> Proses Pembatalan',
+          cancelButtonText: 'Tutup',
+          confirmButtonColor: '#dc3545',
+          preConfirm: () => {
+            let nomBatal = getUnformattedNumber(document.getElementById('swalBatalNominal').value);
+            let alasan = document.getElementById('swalBatalAlasan').value.trim();
+            let pin = document.getElementById('swalBatalPIN').value;
+            let selectEl = document.getElementById('swalBatalSelectLog');
+            let refLog = selectEl && selectEl.selectedOptions[0] ? (selectEl.selectedOptions[0].getAttribute('data-log') || '') : '';
+
+            if (nomBatal <= 0 || nomBatal > item.nominalDitransaksikan) {
+              Swal.showValidationMessage('Nominal pembatalan harus antara Rp 1 s/d ' + formatRupiah(item.nominalDitransaksikan));
+              return false;
+            }
+            if (!alasan) {
+              Swal.showValidationMessage('Catatan / Alasan pembatalan wajib diisi!');
+              return false;
+            }
+            if (!pin) {
+              Swal.showValidationMessage('PIN Konfirmasi wajib diisi!');
+              return false;
+            }
+
+            return {
+              id: id,
+              nominalBatal: nomBatal,
+              alasanBatal: alasan,
+              refLog: refLog,
+              pin: pin
+            };
+          }
+        }).then((res) => {
+          if (res.isConfirmed && res.value) {
+            Swal.fire({ title: 'Memproses Pembatalan...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            google.script.run
+              .withSuccessHandler(function(r) {
+                if (r && r.success) {
+                  Swal.fire('Berhasil Dibatalkan!', r.pesan, 'success');
+                  muatDataTransaksiServer();
+                } else {
+                  Swal.fire('Gagal!', r ? r.pesan : 'Terjadi kesalahan.', 'error');
+                }
+              })
+              .withFailureHandler(function(err) {
+                Swal.fire('Error Server!', err.message || err.toString(), 'error');
+              })
+              .batalkanPelimpahanDana(res.value, userSessionGlobal ? userSessionGlobal.username : 'User');
+          }
+        });
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire('Error Server!', err.message || err.toString(), 'error');
+      })
+      .getRiwayatPelimpahanList(id);
+  }
+
+  function onSelectLogBatal(selectEl, maxSaldo) {
+    let val = selectEl.value;
+    let inputNom = document.getElementById('swalBatalNominal');
+    if (!inputNom) return;
+
+    if (val === 'CUSTOM') {
+      inputNom.value = new Intl.NumberFormat('id-ID').format(maxSaldo);
+    } else {
+      let parsed = Math.min(parseFloat(val) || maxSaldo, maxSaldo);
+      inputNom.value = new Intl.NumberFormat('id-ID').format(parsed);
+    }
+  }
+
+  function cetakLaporanPDF() {
+    let kwInput = document.getElementById("searchKeyword");
+    let currentFilters = {
+      keyword: kwInput ? kwInput.value.trim() : "",
+      notaris: document.getElementById("filterNotaris") ? document.getElementById("filterNotaris").value : "",
+      status: document.getElementById("filterStatusPenampungan") ? document.getElementById("filterStatusPenampungan").value : ""
+    };
+
+    Swal.fire({
+      title: 'Pengaturan Cetak PDF 📄',
+      html: `
+        <div class="text-start fs-6">
+          <p class="small text-muted mb-3">Pilih opsi tampilan untuk dokumen PDF yang akan diterbitkan:</p>
+          <div class="form-check form-switch bg-light p-3 rounded border">
+            <input class="form-check-input ms-0 me-2" type="checkbox" id="swalShowKpiPdf" checked>
+            <label class="form-check-label fw-bold small text-navy" for="swalShowKpiPdf">
+              Tampilkan Ringkasan Keuangan KPI / Total Biaya
+            </label>
+            <small class="d-block text-muted mt-1" style="font-size: 0.72rem;">
+              *(Hapus centang jika PDF diberikan kepada Notaris yang tidak perlu melihat ringkasan total biaya & saldo estimasi)*
+            </small>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Cetak PDF 🚀',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#dc3545',
+      preConfirm: () => {
+        return { showKpi: document.getElementById('swalShowKpiPdf').checked };
+      }
+    }).then((res) => {
+      if (res.isConfirmed) {
+        currentFilters.showKpi = res.value.showKpi;
+
+        Swal.fire({
+          title: 'Menerbitkan PDF...',
+          html: '<div class="py-2"><i class="fa-solid fa-file-pdf fa-bounce fa-2x text-danger mb-2"></i><p class="mb-0 text-muted small">Menyusun laporan sesuai pilihan Anda...</p></div>',
+          allowOutsideClick: false,
+          showConfirmButton: false
+        });
+
+        google.script.run
+          .withSuccessHandler(function(resPdf) {
+            Swal.close();
+            if (resPdf && resPdf.success) {
+              let byteCharacters = atob(resPdf.base64);
+              let byteNumbers = new Array(byteCharacters.length);
+              for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+              }
+              let byteArray = new Uint8Array(byteNumbers);
+              let blob = new Blob([byteArray], { type: 'application/pdf' });
+              let fileURL = URL.createObjectURL(blob);
+              window.open(fileURL, '_blank');
+            } else {
+              Swal.fire('Gagal!', resPdf ? resPdf.pesan : 'Terjadi kesalahan sistem.', 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.close();
+            Swal.fire('Error Server!', err.message || err.toString(), 'error');
+          })
+          .generateLaporanPDF(currentFilters);
+      }
+    });
+  }
+
+  function modalKirimUlangEmail(id, namaDebitur) {
+    Swal.fire({ title: 'Memuat Riwayat...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    google.script.run
+      .withSuccessHandler(function(resList) {
+        Swal.close();
+        let optionsHtml = "";
+
+        if (resList && resList.success && resList.options.length > 0) {
+          resList.options.forEach(opt => {
+            optionsHtml += `<option value="${opt.replace(/"/g, '&quot;')}">${opt}</option>`;
+          });
+        } else {
+          optionsHtml = `<option value="">-- Tidak ada riwayat transaksi parsial --</option>`;
+        }
+
+        let safeNama = (namaDebitur || '-').replace(/"/g, '&quot;');
+
+        Swal.fire({
+          title: 'Kirim Ulang Email 📧',
+          html: `
+            <div class="text-start fs-6">
+              <p class="small text-muted mb-2">Pilih jenis email dan riwayat tanggal transaksi untuk <b>${safeNama}</b>:</p>
+              
+              <div class="mb-3">
+                <label class="fw-bold small mb-1">Jenis Email:</label>
+                <select id="swalJenisEmail" class="form-select fw-bold text-navy" onchange="toggleBoxPilihanTanggal(this.value)">
+                  <option value="pelimpahan" selected>💸 Notifikasi Pelimpahan / Transaksi Dana</option>
+                  <option value="rekap">📋 Rekap Transaksi Akad Baru</option>
+                </select>
+              </div>
+
+              <div class="mb-3" id="boxPilihanTanggalTrx">
+                <label class="fw-bold small mb-1">Pilih Riwayat Tanggal Transaksi:</label>
+                <select id="swalLogTanggalTrx" class="form-select small text-dark">
+                  ${optionsHtml}
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label class="fw-bold small mb-1">Email Notaris Target:</label>
+                <input id="swalEmailResend" type="email" class="form-control" placeholder="contoh: notaris@gmail.com">
+              </div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: 'Gass Kirim Ulang! 🚀',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#0d6efd',
+          preConfirm: () => {
+            const jenis = document.getElementById('swalJenisEmail').value;
+            const selectedLog = document.getElementById('swalLogTanggalTrx') ? document.getElementById('swalLogTanggalTrx').value : '';
+            const email = document.getElementById('swalEmailResend').value.trim();
+            
+            if (!email) {
+              Swal.showValidationMessage('Alamat email wajib diisi!');
+            }
+            return { jenis: jenis, selectedLog: selectedLog, email: email };
+          }
+        }).then((res) => {
+          if (res.isConfirmed && res.value) {
+            let jenis = res.value.jenis;
+            let selectedLog = res.value.selectedLog;
+            let emailTarget = res.value.email;
+
+            Swal.fire({ title: 'Mengirim Email...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+            google.script.run
+              .withSuccessHandler(function(r) {
+                if (r && r.success) {
+                  Swal.fire({
+                    icon: 'success',
+                    title: 'Terkirim! 🎉',
+                    text: r.pesan,
+                    confirmButtonColor: '#1F3864'
+                  });
+                } else {
+                  Swal.fire('Gagal!', r ? r.pesan : 'Error server.', 'error');
+                }
+              })
+              .withFailureHandler(function(err) {
+                Swal.fire('Error Server!', err.message || err.toString(), 'error');
+              })
+              .kirimUlangEmailProses(id, jenis, emailTarget, selectedLog, userSessionGlobal ? userSessionGlobal.username : 'User');
+          }
+        });
+
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire('Error Server!', err.message || err.toString(), 'error');
+      })
+      .getRiwayatPelimpahanList(id);
+  }
+
+  function toggleBoxPilihanTanggal(val) {
+    let box = document.getElementById('boxPilihanTanggalTrx');
+    if (box) {
+      if (val === 'rekap') {
+        box.classList.add('d-none');
+      } else {
+        box.classList.remove('d-none');
+      }
+    }
+  }
+</script>
