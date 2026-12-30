@@ -1,11 +1,11 @@
 <!-- ==========================================
-// INDEX HTML
+// FILE: Index.html
 // 1. Feature: Switcher Layar Form Login & Kalkulator Simulasi Tanpa Login
 // 2. Feature: Top Navigation Bar App & Status Identitas Badge User Login
 // 3. Feature: Cards Summary KPI Keuangan (Grand Total, Pending, Ditransaksikan, & Dana Estim)
-// 4. Feature: Container Navigasi Tab Utama (Page Input, Rekap, Hitung, Order Notaris, Developer)
-// 5. Feature: Central State & Global Helper Utilities (Rupiah, Unformat Number, Date)
-// 6. Feature: Authentication Handler (Proses Login, Logout) & Tab Page Router
+// 4. Feature: Navigasi Tab dengan Penamaan Jelas (Input, Rekap & Monitor, Hitung, Order, Dev)
+// 5. Feature: Central State & Global Helper Utilities (Safe Parse Nominal, Rupiah, Terbilang, PDF)
+// 6. Feature: Authentication Handler (Proses Login, Logout) & Fixed Tab Page Router
 // 7. Feature: Official System Branding Footer
 // ========================================== -->
 
@@ -14,11 +14,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Aplikasi Input Akad Notaris</title>
+  <title>Sistem Rekapitulasi &amp; Monitor Penampungan Notaris</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <!-- LIBRARY UTK EXPORT STRUIK SIMULASI KE GAMBAR PNG -->
+  <!-- LIBRARY UTK EXPORT STRUK SIMULASI KE GAMBAR PNG -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- LIBRARY SHEETJS UNTUK IMPORT & EXPORT EXCEL -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -29,7 +29,7 @@
   <!-- SCREEN 1: FORM LOGIN & SIMULASI HITUNG BIAYA -->
   <div id="screen-login" class="d-flex align-items-center justify-content-center min-vh-100 p-2 p-md-4 bg-light">
     <div class="card shadow-lg login-card p-3 p-md-4" style="max-width: 520px; width: 100%;">
-      
+
       <!-- NAV TAB SWITCHER HALAMAN LOGIN -->
       <div class="d-flex justify-content-center mb-4">
         <div class="bg-light p-1 rounded-pill border shadow-sm d-inline-flex">
@@ -46,8 +46,8 @@
       <div id="box-login-form">
         <div class="text-center mb-4">
           <div class="brand-logo-circle mx-auto mb-2"><i class="fa-solid fa-file-signature"></i></div>
-          <h4 class="fw-bold text-navy mb-1">Input Akad Notaris</h4>
-          <p class="text-secondary small fw-semibold mb-0">Sistem Pencatatan Biaya & Berkas Notaris</p>
+          <h4 class="fw-bold text-navy mb-1">Rekap Penampungan Notaris</h4>
+          <p class="text-secondary small fw-semibold mb-0">Sistem Input Akad, Monitor Saldo &amp; Pelimpahan Dana</p>
         </div>
 
         <form id="formLogin" onsubmit="prosesLogin(event)">
@@ -87,8 +87,8 @@
       <!-- CONTAINER 2: KALKULATOR HITUNG BIAYA (LOGIN SCREEN) -->
       <div id="box-login-hitung" class="d-none">
         <div class="text-center mb-3">
-          <h5 class="fw-bold text-navy mb-1"><i class="fa-solid fa-calculator text-primary me-2"></i>Simulasi & Kalkulator Biaya Notaris</h5>
-          <p class="text-secondary small mb-0 fw-semibold">Hitung estimasi biaya akad & sertifikat secara akurat tanpa perlu login</p>
+          <h5 class="fw-bold text-navy mb-1"><i class="fa-solid fa-calculator text-primary me-2"></i>Simulasi &amp; Kalkulator Biaya Notaris</h5>
+          <p class="text-secondary small mb-0 fw-semibold">Hitung estimasi biaya akad &amp; sertifikat secara akurat tanpa perlu login</p>
         </div>
       </div>
 
@@ -97,15 +97,15 @@
 
   <!-- SCREEN 2: APLIKASI UTAMA -->
   <div id="screen-app" class="d-none">
-    
+
     <!-- NAVBAR HEADER -->
     <nav class="navbar navbar-app shadow-sm">
       <div class="container-fluid d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center">
           <div class="brand-logo-circle me-2 me-md-3"><i class="fa-solid fa-file-signature"></i></div>
           <div>
-            <h6 class="mb-0 fw-bold text-white navbar-title-main">Input Akad Notaris</h6>
-            <small class="text-white-50 navbar-title-sub">Sistem Pencatatan Biaya Akad & Rekening Penampungan</small>
+            <h6 class="mb-0 fw-bold text-white navbar-title-main">Rekap Penampungan Notaris</h6>
+            <small class="text-white-50 navbar-title-sub">Monitor Saldo, Pelimpahan Dana &amp; Administrasi Akad</small>
           </div>
         </div>
         <div class="d-flex align-items-center gap-2">
@@ -117,7 +117,7 @@
 
     <!-- CONTAINER UTAMA -->
     <div class="container-fluid py-3 px-2 px-md-4">
-      
+
       <!-- TOGGLE HEADER KPI -->
       <div class="d-flex justify-content-between align-items-center mb-2 px-1">
         <small class="fw-bold text-navy"><i class="fa-solid fa-chart-line me-1"></i> Ringkasan Keuangan KPI</small>
@@ -182,20 +182,20 @@
         </div>
       </div>
 
-      <!-- NAVIGASI TABS -->
+      <!-- NAVIGASI TABS (PENAMAAN HALAMAN JELAS & KONSISTEN) -->
       <div class="custom-pills-container mb-3">
         <ul class="nav nav-pills custom-pills bg-white p-1 rounded-3 shadow-sm border flex-nowrap" id="mainPillsTab">
           <li class="nav-item tab-user-only">
-            <button class="nav-link active fw-bold px-3 py-2" id="btnTabInput" onclick="bukaTabHalaman('page-input')"><i class="fa-solid fa-pen-to-square me-1"></i>1. Form Input</button>
+            <button class="nav-link active fw-bold px-3 py-2" id="btnTabInput" onclick="bukaTabHalaman('page-input')"><i class="fa-solid fa-pen-to-square me-1"></i>1. Form Input Akad</button>
           </li>
           <li class="nav-item tab-user-only">
-            <button class="nav-link fw-bold px-3 py-2" id="btnTabRekap" onclick="bukaTabHalaman('page-rekap')"><i class="fa-solid fa-list-check me-1"></i>2. Rekapitulasi</button>
+            <button class="nav-link fw-bold px-3 py-2" id="btnTabRekap" onclick="bukaTabHalaman('page-rekap')"><i class="fa-solid fa-list-check me-1"></i>2. Rekap &amp; Monitor Pelimpahan</button>
           </li>
           <li class="nav-item tab-user-only">
-            <button class="nav-link fw-bold px-3 py-2 text-primary" id="btnTabHitung" onclick="bukaTabHalaman('page-hitung')"><i class="fa-solid fa-calculator me-1"></i>3. Hitung Biaya</button>
+            <button class="nav-link fw-bold px-3 py-2 text-primary" id="btnTabHitung" onclick="bukaTabHalaman('page-hitung')"><i class="fa-solid fa-calculator me-1"></i>3. Hitung Estimasi Biaya</button>
           </li>
           <li class="nav-item tab-user-only">
-            <button class="nav-link fw-bold px-3 py-2 text-success" id="btnTabOrderNotaris" onclick="bukaTabHalaman('page-order-notaris')"><i class="fa-solid fa-file-contract me-1"></i>4. Order Notaris</button>
+            <button class="nav-link fw-bold px-3 py-2 text-success" id="btnTabOrderNotaris" onclick="bukaTabHalaman('page-order-notaris')"><i class="fa-solid fa-file-contract me-1"></i>4. Order Notaris &amp; SPPK</button>
           </li>
           <li class="nav-item tab-dev-only d-none">
             <button class="nav-link fw-bold px-3 py-2 text-danger" id="btnTabDev" onclick="bukaTabHalaman('page-developer')"><i class="fa-solid fa-user-shield me-1"></i>Panel Developer</button>
@@ -255,8 +255,48 @@
     }
 
     function getUnformattedNumber(val) {
-      if (!val) return 0;
+      if (val === null || typeof val === 'undefined' || val === '') return 0;
       return parseInt(val.toString().replace(/\D/g, ''), 10) || 0;
+    }
+
+    // Safe parser utk teks berformat Rupiah / US / ID agar ".00" tidak jadi x100
+    function parseNominalAmanClient(val) {
+      if (val === null || typeof val === 'undefined' || val === '') return 0;
+      if (typeof val === 'number') {
+        return isNaN(val) ? 0 : Math.round(val);
+      }
+      let str = val.toString().trim();
+      if (!str || str === '-') return 0;
+      let isNeg = str.indexOf('-') === 0 || (str.indexOf('(') !== -1 && str.indexOf(')') !== -1);
+      let clean = str.replace(/[^0-9.,]/g, '');
+      if (!clean) return 0;
+
+      let lastDot = clean.lastIndexOf('.');
+      let lastComma = clean.lastIndexOf(',');
+
+      if (lastDot !== -1 && lastComma !== -1) {
+        if (lastDot > lastComma) {
+          clean = clean.replace(/,/g, '');
+        } else {
+          clean = clean.replace(/\./g, '').replace(',', '.');
+        }
+      } else if (lastComma !== -1) {
+        let afterComma = clean.substring(lastComma + 1);
+        if (afterComma.length <= 2 && clean.indexOf(',') === lastComma) {
+          clean = clean.replace(',', '.');
+        } else {
+          clean = clean.replace(/,/g, '');
+        }
+      } else if (lastDot !== -1) {
+        let afterDot = clean.substring(lastDot + 1);
+        if (!(afterDot.length <= 2 && clean.indexOf('.') === lastDot)) {
+          clean = clean.replace(/\./g, '');
+        }
+      }
+
+      let num = parseFloat(clean);
+      if (isNaN(num)) return 0;
+      return isNeg ? -Math.round(num) : Math.round(num);
     }
 
     function formatRupiah(num) {
@@ -265,10 +305,75 @@
 
     function formatTglTampil(tglStr) {
       if (!tglStr || tglStr === '-') return '-';
-      if (tglStr.includes('-')) {
-        return tglStr.split('-').reverse().join('/');
+      if (tglStr.indexOf('-') !== -1 && tglStr.length >= 10) {
+        return tglStr.substring(0, 10).split('-').reverse().join('/');
       }
       return tglStr;
+    }
+
+    function terbilangAngkaClient(nominal) {
+      let bilangan = Math.floor(Math.abs(parseNominalAmanClient(nominal)));
+      let angka = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+      let hasil = '';
+      if (bilangan < 12) {
+        hasil = ' ' + angka[bilangan];
+      } else if (bilangan < 20) {
+        hasil = terbilangAngkaClient(bilangan - 10) + ' Belas';
+      } else if (bilangan < 100) {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 10)) + ' Puluh ' + terbilangAngkaClient(bilangan % 10);
+      } else if (bilangan < 200) {
+        hasil = ' Seratus ' + terbilangAngkaClient(bilangan - 100);
+      } else if (bilangan < 1000) {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 100)) + ' Ratus ' + terbilangAngkaClient(bilangan % 100);
+      } else if (bilangan < 2000) {
+        hasil = ' Seribu ' + terbilangAngkaClient(bilangan - 1000);
+      } else if (bilangan < 1000000) {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 1000)) + ' Ribu ' + terbilangAngkaClient(bilangan % 1000);
+      } else if (bilangan < 1000000000) {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 1000000)) + ' Juta ' + terbilangAngkaClient(bilangan % 1000000);
+      } else if (bilangan < 1000000000000) {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 1000000000)) + ' Miliar ' + terbilangAngkaClient(bilangan % 1000000000);
+      } else {
+        hasil = terbilangAngkaClient(Math.floor(bilangan / 1000000000000)) + ' Triliun ' + terbilangAngkaClient(bilangan % 1000000000000);
+      }
+      return hasil.trim();
+    }
+
+    function terbilangRupiahClient(nominal) {
+      let val = parseNominalAmanClient(nominal);
+      if (val === 0) return 'Nol Rupiah';
+      let prefix = val < 0 ? 'Minus ' : '';
+      return (prefix + terbilangAngkaClient(val) + ' Rupiah').replace(/\s+/g, ' ');
+    }
+
+    function escapeHtmlSafe(str) {
+      if (str === null || typeof str === 'undefined') return '';
+      return str.toString()
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function bukaPdfDariBase64(base64Str, filename) {
+      let byteCharacters = atob(base64Str);
+      let byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      let byteArray = new Uint8Array(byteNumbers);
+      let blob = new Blob([byteArray], { type: 'application/pdf' });
+      let fileURL = URL.createObjectURL(blob);
+      let win = window.open(fileURL, '_blank');
+      if (!win) {
+        let a = document.createElement('a');
+        a.href = fileURL;
+        a.download = filename || 'Dokumen.pdf';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
     }
 
     // ==========================================
@@ -287,7 +392,7 @@
           boxHitung.classList.remove("d-none");
           if (sharedHitung) boxHitung.appendChild(sharedHitung);
         }
-        
+
         if (btnLogin) {
           btnLogin.classList.remove("btn-navy", "text-white");
           btnLogin.classList.add("btn-light", "text-navy");
@@ -320,10 +425,10 @@
       let u = document.getElementById("loginUsername").value.trim();
       let p = document.getElementById("loginPassword").value.trim();
 
-      Swal.fire({ title: 'Memverifikasi...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      Swal.fire({ title: 'Memverifikasi...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
       google.script.run.withSuccessHandler(function(res) {
-        if(res.success) {
+        if (res.success) {
           userSessionGlobal = res;
           Swal.close();
 
@@ -335,24 +440,23 @@
           screenApp.classList.remove("d-none");
           window.scrollTo(0, 0);
 
-          document.getElementById("userBadgeRole").innerHTML = `<i class="fa-solid fa-user-shield me-1"></i> ${res.namaUser} (${res.role})`;
+          document.getElementById("userBadgeRole").innerHTML = '<i class="fa-solid fa-user-shield me-1"></i> ' + escapeHtmlSafe(res.namaUser) + ' (' + escapeHtmlSafe(res.role) + ')';
 
-          if(res.role === "DEVELOPER") {
-            document.querySelectorAll(".tab-user-only").forEach(el => el.classList.add("d-none"));
-            document.querySelectorAll(".tab-dev-only").forEach(el => el.classList.remove("d-none"));
+          if (res.role === "DEVELOPER") {
+            document.querySelectorAll(".tab-user-only").forEach(function(el) { el.classList.add("d-none"); });
+            document.querySelectorAll(".tab-dev-only").forEach(function(el) { el.classList.remove("d-none"); });
             let boxKpi = document.getElementById("boxKpiCards");
             if (boxKpi) boxKpi.classList.add("d-none");
             bukaTabHalaman('page-developer');
           } else {
-            document.querySelectorAll(".tab-user-only").forEach(el => el.classList.remove("d-none"));
-            document.querySelectorAll(".tab-dev-only").forEach(el => el.classList.add("d-none"));
+            document.querySelectorAll(".tab-user-only").forEach(function(el) { el.classList.remove("d-none"); });
+            document.querySelectorAll(".tab-dev-only").forEach(function(el) { el.classList.add("d-none"); });
             let boxKpi = document.getElementById("boxKpiCards");
             if (boxKpi) {
               boxKpi.classList.remove("d-none");
               boxKpi.classList.add("d-flex");
             }
-            bukaTabHalaman('page-input');
-            if (typeof muatDataTransaksiServer === 'function') muatDataTransaksiServer();
+            bukaTabHalaman('page-rekap');
           }
         } else {
           Swal.fire({ icon: 'error', title: 'Gagal Login', text: res.pesan });
@@ -376,15 +480,16 @@
 
     function bukaTabHalaman(pageId) {
       window.scrollTo(0, 0);
-      document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
-      document.querySelectorAll('#mainPillsTab .nav-link').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.page-section').forEach(function(el) { el.classList.remove('active'); });
+      document.querySelectorAll('#mainPillsTab .nav-link').forEach(function(el) { el.classList.remove('active'); });
 
       let target = document.getElementById(pageId);
-      if(target) target.classList.add('active');
+      if (target) target.classList.add('active');
 
       let btnInput = document.getElementById('btnTabInput');
       let btnRekap = document.getElementById('btnTabRekap');
       let btnHitung = document.getElementById('btnTabHitung');
+      let btnOrder = document.getElementById('btnTabOrderNotaris');
       let btnDev = document.getElementById('btnTabDev');
 
       let sharedHitung = document.getElementById("container-shared-hitung");
@@ -398,6 +503,9 @@
         btnHitung.classList.add('active');
         if (target && sharedHitung) target.appendChild(sharedHitung);
         if (typeof muatFormKalkulatorNotaris === 'function') muatFormKalkulatorNotaris();
+      }
+      if (pageId === 'page-order-notaris' && btnOrder) {
+        btnOrder.classList.add('active');
       }
       if (pageId === 'page-developer' && btnDev) {
         btnDev.classList.add('active');

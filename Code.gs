@@ -1,6 +1,10 @@
 // ==========================================
 // FILE: Code.gs
-// KONFIGURASI DATABASE SPREADSHEET & CORE API
+// KONFIGURASI DATABASE SPREADSHEET & CORE API (UPGRADED)
+// 1. Safe Numeric Parsing (Fix Bug x100 dari desimal .00 / ,00)
+// 2. Proteksi Total Biaya & Uraian (Anti-Rusak Balance saat Monitor/Transaksi)
+// 3. Validasi Anti-Overpay & Reversal Audit Log Aman
+// 4. Server-Side PDF Slip Lampiran & Cetak Ulang Riwayat (SlipPelimpahanPDF)
 // ==========================================
 
 // 1. Spreadsheet Transaksi & Rekap Akad Notaris (Database Transaksi Utama)
@@ -9,7 +13,10 @@ const ID_SPREADSHEET = "1e56uAKiYKYElogntjKyeMYjJqsk8IdG86yfLS3qAy2M";
 // 2. Spreadsheet Centralized Master User (Khusus User & Akses Login)
 const ID_SPREADSHEET_USER = "1W1-NRQdacfBkkXUjxsO3BK286MDz7HNJD0JDgOegRDs";
 
-// 3. PIN Default Konfirmasi Pelimpahan (Bisa di-override dari PropertiesService)
+// 3. Daftar Tab Notaris Resmi
+const NOTARIS_LIST = ["DEVI ANANJI", "DWIE PONNY S", "JULI CRISTIE"];
+
+// 4. PIN Default Konfirmasi Pelimpahan (Bisa di-override dari PropertiesService)
 function getAppPin() {
   var props = PropertiesService.getScriptProperties();
   return props.getProperty("APP_PELIMPAHAN_PIN") || "1234";
@@ -21,13 +28,119 @@ function getAppPin() {
 function doGet() {
   return HtmlService.createTemplateFromFile('Index')
       .evaluate()
-      .setTitle('Aplikasi Input Akad Notaris')
+      .setTitle('Sistem Rekapitulasi & Monitor Penampungan Notaris')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
 }
 
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+// ==========================================
+// HELPER PARSING ANGKA AMAN (FIX BUG x100!)
+// Menangani: number, "Rp 550,164,710.00", "Rp 550.164.710,00", "1.500.000", "1500000"
+// ==========================================
+function parseNominalAman(val) {
+  if (val === null || typeof val === 'undefined' || val === '') return 0;
+  if (typeof val === 'number') {
+    return isNaN(val) ? 0 : Math.round(val);
+  }
+
+  var str = val.toString().trim();
+  if (!str || str === '-') return 0;
+
+  var isNeg = str.indexOf('-') === 0 || (str.indexOf('(') !== -1 && str.indexOf(')') !== -1);
+  // Buang simbol mata uang dan spasi, sisakan digit, titik, dan koma
+  var clean = str.replace(/[^0-9.,]/g, '');
+  if (!clean) return 0;
+
+  var lastDot = clean.lastIndexOf('.');
+  var lastComma = clean.lastIndexOf(',');
+
+  if (lastDot !== -1 && lastComma !== -1) {
+    // Ada titik DAN koma: pemisah desimal adalah yang paling kanan
+    if (lastDot > lastComma) {
+      // Format US: 550,164,710.00
+      clean = clean.replace(/,/g, '');
+    } else {
+      // Format ID: 550.164.710,00
+      clean = clean.replace(/\./g, '').replace(',', '.');
+    }
+  } else if (lastComma !== -1) {
+    var afterComma = clean.substring(lastComma + 1);
+    if (afterComma.length <= 2 && clean.indexOf(',') === lastComma) {
+      // Format desimal koma: 1500000,00
+      clean = clean.replace(',', '.');
+    } else {
+      // Format ribuan koma: 1,500,000
+      clean = clean.replace(/,/g, '');
+    }
+  } else if (lastDot !== -1) {
+    var afterDot = clean.substring(lastDot + 1);
+    if (afterDot.length <= 2 && clean.indexOf('.') === lastDot) {
+      // Format desimal titik: 1500000.00
+      // biarkan titik sebagai desimal
+    } else {
+      // Format ribuan titik: 1.500.000
+      clean = clean.replace(/\./g, '');
+    }
+  }
+
+  var num = parseFloat(clean);
+  if (isNaN(num)) return 0;
+  return isNeg ? -Math.round(num) : Math.round(num);
+}
+
+function formatRpServer(num) {
+  var val = parseNominalAman(num);
+  return "Rp " + val.toLocaleString("id-ID");
+}
+
+function terbilangAngkaServer(nominal) {
+  var bilangan = Math.floor(Math.abs(parseNominalAman(nominal)));
+  var angka = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+  var hasil = "";
+
+  if (bilangan < 12) {
+    hasil = " " + angka[bilangan];
+  } else if (bilangan < 20) {
+    hasil = terbilangAngkaServer(bilangan - 10) + " Belas";
+  } else if (bilangan < 100) {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 10)) + " Puluh " + terbilangAngkaServer(bilangan % 10);
+  } else if (bilangan < 200) {
+    hasil = " Seratus " + terbilangAngkaServer(bilangan - 100);
+  } else if (bilangan < 1000) {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 100)) + " Ratus " + terbilangAngkaServer(bilangan % 100);
+  } else if (bilangan < 2000) {
+    hasil = " Seribu " + terbilangAngkaServer(bilangan - 1000);
+  } else if (bilangan < 1000000) {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 1000)) + " Ribu " + terbilangAngkaServer(bilangan % 1000);
+  } else if (bilangan < 1000000000) {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 1000000)) + " Juta " + terbilangAngkaServer(bilangan % 1000000);
+  } else if (bilangan < 1000000000000) {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 1000000000)) + " Miliar " + terbilangAngkaServer(bilangan % 1000000000);
+  } else {
+    hasil = terbilangAngkaServer(Math.floor(bilangan / 1000000000000)) + " Triliun " + terbilangAngkaServer(bilangan % 1000000000000);
+  }
+  return hasil.trim();
+}
+
+function terbilangRupiahServer(nominal) {
+  var val = parseNominalAman(nominal);
+  if (val === 0) return "Nol Rupiah";
+  var prefix = val < 0 ? "Minus " : "";
+  return (prefix + terbilangAngkaServer(val) + " Rupiah").replace(/\s+/g, " ");
+}
+
+function parseRowIdSafe(id) {
+  if (!id || typeof id !== 'string') return null;
+  var lastIdx = id.lastIndexOf('_');
+  if (lastIdx === -1) return null;
+  var sheetName = id.substring(0, lastIdx);
+  var rowIndex = parseInt(id.substring(lastIdx + 1), 10);
+  if (!sheetName || isNaN(rowIndex) || rowIndex < 4) return null;
+  return { sheetName: sheetName, rowIndex: rowIndex };
 }
 
 // ==========================================
@@ -39,20 +152,12 @@ function getDanaEstimProps() {
     var sheetRekap = ss.getSheetByName("REKAP TOTAL");
     if (sheetRekap) {
       var valRaw = sheetRekap.getRange("B5").getValue();
-      var nominal = 0;
-
-      if (typeof valRaw === 'number') {
-        nominal = valRaw;
-      } else if (valRaw) {
-        var cleanStr = valRaw.toString().replace(/[^0-9]/g, '');
-        nominal = parseFloat(cleanStr) || 0;
-      }
-      
+      var nominal = parseNominalAman(valRaw);
       var ts = sheetRekap.getRange("E5").getValue() ? sheetRekap.getRange("E5").getValue().toString() : "-";
 
       if (nominal === 0) {
         var props = PropertiesService.getScriptProperties();
-        var propVal = parseFloat(props.getProperty("DANA_ESTIM_VAL")) || 0;
+        var propVal = parseNominalAman(props.getProperty("DANA_ESTIM_VAL"));
         if (propVal > 0) nominal = propVal;
       }
 
@@ -62,10 +167,10 @@ function getDanaEstimProps() {
     Logger.log("Error getDanaEstimProps: " + e.toString());
   }
 
-  var props = PropertiesService.getScriptProperties();
+  var propsFallback = PropertiesService.getScriptProperties();
   return {
-    nominal: parseFloat(props.getProperty("DANA_ESTIM_VAL")) || 0,
-    timestamp: props.getProperty("DANA_ESTIM_TS") || "-"
+    nominal: parseNominalAman(propsFallback.getProperty("DANA_ESTIM_VAL")),
+    timestamp: propsFallback.getProperty("DANA_ESTIM_TS") || "-"
   };
 }
 
@@ -74,7 +179,7 @@ function simpanDanaEstim(nominalInput, timestampCustom) {
   try {
     lock.waitLock(10000);
     var ts = timestampCustom || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") + " WIB";
-    var nominalVal = parseFloat(nominalInput) || 0;
+    var nominalVal = parseNominalAman(nominalInput);
 
     var props = PropertiesService.getScriptProperties();
     props.setProperty("DANA_ESTIM_VAL", nominalVal.toString());
@@ -82,7 +187,7 @@ function simpanDanaEstim(nominalInput, timestampCustom) {
 
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
     var sheetRekap = ss.getSheetByName("REKAP TOTAL");
-    
+
     if (sheetRekap) {
       var cellEstim = sheetRekap.getRange("B5");
       cellEstim.setValue(nominalVal);
@@ -106,13 +211,13 @@ function simpanDanaEstim(nominalInput, timestampCustom) {
           }
         }
       }
-      
+
       sheetRekap.getRange(targetRow, 1).setValue(ts);
       sheetRekap.getRange(targetRow, 2).setValue(nominalVal);
       sheetRekap.getRange(targetRow, 2).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
     }
 
-    return { success: true, pesan: "Data terupdate! Database dan aplikasi telah sinkron sempurna." };
+    return { success: true, pesan: "Data Saldo ESTEM terupdate (" + formatRpServer(nominalVal) + ") dan tersinkron." };
   } catch (err) {
     return { success: false, pesan: "Gagal simpan dana estimasi: " + err.toString() };
   } finally {
@@ -127,7 +232,7 @@ function getNextAvailableRow(sheet) {
   var lastFilledRow = 0;
   for (var i = values.length - 1; i >= 0; i--) {
     var val = values[i][0] ? values[i][0].toString().trim() : "";
-    if (val !== "" && val.toLowerCase() !== "nama debitur" && !val.toLowerCase().includes("rekap tagihan")) {
+    if (val !== "" && val.toLowerCase() !== "nama debitur" && val.toLowerCase().indexOf("rekap tagihan") === -1) {
       lastFilledRow = i + 1;
       break;
     }
@@ -142,7 +247,7 @@ function countExistingDebitur(sheet) {
   var count = 0;
   for (var i = 3; i < values.length; i++) {
     var val = values[i][0] ? values[i][0].toString().trim() : "";
-    if (val !== "" && val.toLowerCase() !== "nama debitur" && !val.toLowerCase().includes("rekap tagihan")) {
+    if (val !== "" && val.toLowerCase() !== "nama debitur" && val.toLowerCase().indexOf("rekap tagihan") === -1) {
       count++;
     }
   }
@@ -156,7 +261,7 @@ function formatDateToIso(val) {
   }
   var str = val.toString().trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  
+
   var parts = str.split("/");
   if (parts.length === 3) {
     var day = ("0" + parts[0]).slice(-2);
@@ -173,15 +278,14 @@ function formatDateToIso(val) {
 function getSemuaData() {
   try {
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var notarisList = ["DEVI ANANJI", "DWIE PONNY S", "JULI CRISTIE"];
     var allData = [];
-    
+
     var danaEstimInfo = getDanaEstimProps();
 
-    var rekapSummary = { 
-      "GRAND_TOTAL": 0, 
-      "TOTAL_PENDING": 0, 
-      "TOTAL_DITANSAKSIKAN": 0, 
+    var rekapSummary = {
+      "GRAND_TOTAL": 0,
+      "TOTAL_PENDING": 0,
+      "TOTAL_DITANSAKSIKAN": 0,
       "TOTAL_AKAD": 0,
       "PER_NOTARIS": { "DEVI ANANJI": 0, "DWIE PONNY S": 0, "JULI CRISTIE": 0 },
       "PER_NOTARIS_PENDING": { "DEVI ANANJI": 0, "DWIE PONNY S": 0, "JULI CRISTIE": 0 },
@@ -190,26 +294,26 @@ function getSemuaData() {
       "SELISIH": 0
     };
 
-    notarisList.forEach(function(sheetName) {
+    NOTARIS_LIST.forEach(function(sheetName) {
       var sheet = ss.getSheetByName(sheetName);
       if (!sheet) return;
-      
+
       var lastRow = sheet.getLastRow();
       if (lastRow < 4) return;
-      
+
       var range = sheet.getRange(4, 1, Math.max(lastRow - 3, 1), 13);
       var values = range.getValues();
-      
+
       for (var i = 0; i < values.length; i++) {
         var row = values[i];
         var namaDebitur = row[1] ? row[1].toString().trim() : "";
-        if (!namaDebitur || namaDebitur.toLowerCase() === "nama debitur" || namaDebitur.toLowerCase().includes("rekap tagihan")) continue;
-        
+        if (!namaDebitur || namaDebitur.toLowerCase() === "nama debitur" || namaDebitur.toLowerCase().indexOf("rekap tagihan") !== -1) continue;
+
         var rowIndex = 4 + i;
         var tglAkadFormatted = formatDateToIso(row[2]);
         var uraianBiaya = row[3] ? row[3].toString().trim() : "-";
         var subNominal = row[4] ? row[4].toString().trim() : "-";
-        var nominal = parseFloat(row[5]) || 0;
+        var nominal = parseNominalAman(row[5]);
         var catatanAlko = row[6] ? row[6].toString().trim() : "-";
         var tglPelimpahanFormatted = formatDateToIso(row[7]);
         var statusRaw = row[8] ? row[8].toString().trim() : "Dalam Penampungan";
@@ -217,8 +321,17 @@ function getSemuaData() {
         var statusBerkas = (statusRaw === "Selesai") ? "Selesai" : "In Progress";
         var diinputOleh = row[9] ? row[9].toString().trim() : "-";
         var skimKredit = row[10] ? row[10].toString().trim() : "-";
-        var plafon = parseFloat(row[11]) || 0;
-        var nominalDitransaksikan = parseFloat(row[12]) || (statusPenampungan === "Sudah Ditransaksikan" ? nominal : 0);
+        var plafon = parseNominalAman(row[11]);
+
+        var rawColM = row[12];
+        var nominalDitransaksikan = parseNominalAman(rawColM);
+        // Hanya fallback jika kolom M benar-benar kosong & status Sudah Ditransaksikan
+        if ((rawColM === "" || rawColM === null || typeof rawColM === "undefined") && statusPenampungan === "Sudah Ditransaksikan") {
+          nominalDitransaksikan = nominal;
+        }
+        if (nominal > 0 && nominalDitransaksikan > nominal) {
+          nominalDitransaksikan = nominal;
+        }
         var sisaNominal = Math.max(nominal - nominalDitransaksikan, 0);
 
         allData.push({
@@ -251,7 +364,7 @@ function getSemuaData() {
       }
     });
 
-    rekapSummary.TOTAL_PENDING = rekapSummary.GRAND_TOTAL - rekapSummary.TOTAL_DITANSAKSIKAN;
+    rekapSummary.TOTAL_PENDING = Math.max(rekapSummary.GRAND_TOTAL - rekapSummary.TOTAL_DITANSAKSIKAN, 0);
     rekapSummary.SELISIH = rekapSummary.TOTAL_PENDING - rekapSummary.DANA_ESTIM;
 
     return { success: true, data: allData, summary: rekapSummary };
@@ -268,10 +381,12 @@ function simpanTransaksiBaru(form, userEmail) {
     var sheet = ss.getSheetByName(form.notaris);
     if (!sheet) return { success: false, pesan: "Sheet Notaris " + form.notaris + " tidak ditemukan!" };
 
+    var nominalNum = parseNominalAman(form.nominal);
+    var plafonNum = parseNominalAman(form.plafon);
     var nextRow = getNextAvailableRow(sheet);
     var noUrut = countExistingDebitur(sheet) + 1;
-    var nomFmt = "Rp " + (parseFloat(form.nominal) || 0).toLocaleString("id-ID");
-    var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yy HH:mm") + "] Input Baru oleh " + (userEmail || "User") +
+    var nomFmt = formatRpServer(nominalNum);
+    var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") + "] Input Baru oleh " + (userEmail || "User") +
                        " | Debitur: " + form.namaDebitur +
                        " | Total: " + nomFmt +
                        " | Rincian: " + (form.uraianBiaya || "-");
@@ -284,19 +399,20 @@ function simpanTransaksiBaru(form, userEmail) {
       tglAkadVal,
       form.uraianBiaya,
       "",
-      parseFloat(form.nominal) || 0,
+      nominalNum,
       form.catatanAlko || "-",
       "",
       "Dalam Penampungan",
       timeStampLog,
       form.skimKredit || "-",
-      parseFloat(form.plafon) || 0,
+      plafonNum,
       0
     ]]);
 
     sheet.getRange(nextRow, 3).setNumberFormat('yyyy-mm-dd');
     sheet.getRange(nextRow, 6).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
     sheet.getRange(nextRow, 12).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+    sheet.getRange(nextRow, 13).setNumberFormat('#,##0');
 
     SpreadsheetApp.flush();
 
@@ -340,10 +456,12 @@ function simpanBatchTransaksiServer(batchList, userEmail) {
         continue;
       }
 
+      var nominalNum = parseNominalAman(item.nominal);
+      var plafonNum = parseNominalAman(item.plafon);
       var nextRow = getNextAvailableRow(sheet);
       var noUrut = countExistingDebitur(sheet) + 1;
-      var nomFmt = "Rp " + (parseFloat(item.nominal) || 0).toLocaleString("id-ID");
-      var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yy HH:mm") + "] Excel Import oleh " + (userEmail || "User") +
+      var nomFmt = formatRpServer(nominalNum);
+      var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") + "] Excel Import oleh " + (userEmail || "User") +
                          " | Debitur: " + item.namaDebitur +
                          " | Total: " + nomFmt +
                          " | Rincian: " + (item.uraianBiaya || "-");
@@ -355,19 +473,20 @@ function simpanBatchTransaksiServer(batchList, userEmail) {
         tglAkadVal,
         item.uraianBiaya || "-",
         "",
-        parseFloat(item.nominal) || 0,
+        nominalNum,
         item.catatanAlko || "-",
         "",
         "Dalam Penampungan",
         timeStampLog,
         item.skimKredit || "-",
-        parseFloat(item.plafon) || 0,
+        plafonNum,
         0
       ]]);
 
       sheet.getRange(nextRow, 3).setNumberFormat('yyyy-mm-dd');
       sheet.getRange(nextRow, 6).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
       sheet.getRange(nextRow, 12).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+      sheet.getRange(nextRow, 13).setNumberFormat('#,##0');
 
       suksesCount++;
     }
@@ -391,39 +510,56 @@ function simpanEditFull(payload, userEmail) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
+    var parsed = parseRowIdSafe(payload.id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
+
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = payload.id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName(parsed.sheetName);
     if (!sheet) return { success: false, pesan: "Sheet tidak ditemukan!" };
 
-    var nomFmt = "Rp " + (parseFloat(payload.nominal) || 0).toLocaleString("id-ID");
-    var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yy HH:mm") + "] Edit Full oleh " + (userEmail || "User") +
+    var rowIndex = parsed.rowIndex;
+    var nominalBaru = parseNominalAman(payload.nominal);
+    var plafonBaru = parseNominalAman(payload.plafon);
+    var sudahTrx = parseNominalAman(sheet.getRange(rowIndex, 13).getValue());
+
+    if (nominalBaru < sudahTrx) {
+      return {
+        success: false,
+        pesan: "Total Biaya baru (" + formatRpServer(nominalBaru) + ") tidak boleh lebih kecil dari saldo yang sudah ditransaksikan (" + formatRpServer(sudahTrx) + "). Batalkan/rollback pelimpahan terlebih dahulu jika ingin menurunkan total biaya."
+      };
+    }
+
+    var nomFmt = formatRpServer(nominalBaru);
+    var timeStampLog = "[" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") + "] Edit Full oleh " + (userEmail || "User") +
                        " | Debitur: " + payload.namaDebitur +
                        " | Total Baru: " + nomFmt +
                        " | Rincian: " + (payload.uraianBiaya || "-");
     var logLama = sheet.getRange(rowIndex, 10).getValue().toString();
-    var logBaru = logLama + "\n" + timeStampLog;
+    var logBaru = (logLama ? logLama + "\n" : "") + timeStampLog;
 
     var tglAkadVal = payload.tglAkad ? new Date(payload.tglAkad) : sheet.getRange(rowIndex, 3).getValue();
+
+    // Hitung status penampungan konsisten berdasarkan balance jika user tidak memaksa salah status
+    var statusFinal = payload.statusPenampungan || ((sudahTrx >= nominalBaru && nominalBaru > 0) ? "Sudah Ditransaksikan" : "Dalam Penampungan");
 
     sheet.getRange(rowIndex, 2).setValue(payload.namaDebitur);
     sheet.getRange(rowIndex, 3).setValue(tglAkadVal).setNumberFormat('yyyy-mm-dd');
     sheet.getRange(rowIndex, 4).setValue(payload.uraianBiaya || "-");
-    sheet.getRange(rowIndex, 6).setValue(parseFloat(payload.nominal) || 0);
+    sheet.getRange(rowIndex, 6).setValue(nominalBaru).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
     sheet.getRange(rowIndex, 7).setValue(payload.catatanAlko || "-");
-    sheet.getRange(rowIndex, 9).setValue(payload.statusPenampungan || "Dalam Penampungan");
+    sheet.getRange(rowIndex, 9).setValue(statusFinal);
     sheet.getRange(rowIndex, 10).setValue(logBaru);
     sheet.getRange(rowIndex, 11).setValue(payload.skimKredit || "-");
-    sheet.getRange(rowIndex, 12).setValue(parseFloat(payload.plafon) || 0);
+    sheet.getRange(rowIndex, 12).setValue(plafonBaru).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
 
     SpreadsheetApp.flush();
 
     var statusEmailInfo = "";
     if (payload.kirimEmail && payload.emailNotaris) {
       try {
-        payload.notaris = sheetName;
+        payload.notaris = parsed.sheetName;
+        payload.nominal = nominalBaru;
+        payload.plafon = plafonBaru;
         kirimEmailRekapNotaris(payload, userEmail);
         statusEmailInfo = " & Email update terkirim ke " + payload.emailNotaris;
       } catch (e) {
@@ -443,14 +579,14 @@ function hapusTransaksi(id) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
+    var parsed = parseRowIdSafe(id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
+
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName(parsed.sheetName);
     if (!sheet) return { success: false, pesan: "Sheet tidak ditemukan!" };
 
-    sheet.deleteRow(rowIndex);
+    sheet.deleteRow(parsed.rowIndex);
     return { success: true, pesan: "Transaksi berhasil dihapus permanen!" };
   } catch (err) {
     return { success: false, pesan: "Gagal hapus: " + err.toString() };
@@ -464,67 +600,35 @@ function hapusTransaksi(id) {
 // ==========================================
 function kirimEmailRekapNotaris(form, userEmail) {
   var subject = "📋 REKAP AKAD NOTARIS BARU - " + (form.namaDebitur || "").toUpperCase();
-  var nominalFmt = "Rp " + (parseFloat(form.nominal) || 0).toLocaleString("id-ID");
-  var plafonFmt = "Rp " + (parseFloat(form.plafon) || 0).toLocaleString("id-ID");
+  var nominalFmt = formatRpServer(form.nominal);
+  var plafonFmt = formatRpServer(form.plafon);
 
-  var htmlBody = `
-    <div style="font-family: 'Segoe UI', Helvetica, Arial, sans-serif; background-color: #f1f5f9; padding: 25px 15px;">
-      <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
-        
-        <div style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); padding: 25px; text-align: center; color: #ffffff;">
-          <h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.5px;">APLIKASI INPUT AKAD NOTARIS</h2>
-          <p style="margin: 5px 0 0 0; font-size: 13px; color: #bfdbfe;">Pemberitahuan Pendaftaran Akad Baru</p>
-        </div>
-
-        <div style="padding: 25px;">
-          <p style="font-size: 14px; color: #334155; margin-top: 0;">Yth. Notaris <strong>${form.notaris}</strong>,</p>
-          <p style="font-size: 13px; color: #64748b; line-height: 1.5;">Berikut adalah rincian pendaftaran biaya akad kredit baru yang telah dicatatkan:</p>
-
-          <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden;">
-            <tr style="background-color: #e2e8f0;">
-              <th colspan="2" style="padding: 10px 15px; text-align: left; font-size: 13px; color: #1e293b; font-weight: 700;">RINCIAN TRANSAKSI DEBITUR</th>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; width: 40%; border-bottom: 1px solid #e2e8f0;">Nama Debitur</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${form.namaDebitur}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Skim Kredit</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #2563eb; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${form.skimKredit || '-'}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Plafon Kredit</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #059669; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${plafonFmt}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Tanggal Akad</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${form.tglAkad}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Total Biaya Akad</td>
-              <td style="padding: 10px 15px; font-size: 14px; color: #1e3a8a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${nominalFmt}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b;">Uraian Biaya</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #334155;">${form.uraianBiaya || '-'}</td>
-            </tr>
-          </table>
-
-          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0; text-align: center;">Dicatat oleh: ${userEmail || 'System User'}</p>
-        </div>
-
-        <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px; text-align: center; font-size: 11px; color: #64748b;">
-          <strong style="color: #1e293b; font-size: 12px; letter-spacing: 0.5px;">DEVELOPED BY ARDINAKA DIGITAL</strong><br>
-          <span style="display: inline-block; margin-top: 4px;">Solusi Digitalisasi & Otomasi Sistem Terpercaya</span><br>
-          <div style="margin-top: 8px; font-size: 12px;">
-            📧 <a href="mailto:ardinakadigital@gmail.com" style="color: #2563eb; text-decoration: none; font-weight: 600;">ardinakadigital@gmail.com</a> | 
-            📞 <a href="tel:08112928286" style="color: #2563eb; text-decoration: none; font-weight: 600;">08112928286</a>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  `;
+  var htmlBody =
+    '<div style="font-family: Segoe UI, Helvetica, Arial, sans-serif; background-color: #f1f5f9; padding: 25px 15px;">' +
+      '<div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">' +
+        '<div style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); padding: 25px; text-align: center; color: #ffffff;">' +
+          '<h2 style="margin: 0; font-size: 20px; font-weight: 700;">REKAP &amp; MONITOR PENAMPUNGAN NOTARIS</h2>' +
+          '<p style="margin: 5px 0 0 0; font-size: 13px; color: #bfdbfe;">Pemberitahuan Pendaftaran Akad Baru</p>' +
+        '</div>' +
+        '<div style="padding: 25px;">' +
+          '<p style="font-size: 14px; color: #334155; margin-top: 0;">Yth. Notaris <strong>' + (form.notaris || '-') + '</strong>,</p>' +
+          '<p style="font-size: 13px; color: #64748b; line-height: 1.5;">Berikut adalah rincian pendaftaran biaya akad kredit baru yang telah dicatatkan:</p>' +
+          '<table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border: 1px solid #e2e8f0;">' +
+            '<tr style="background-color: #e2e8f0;"><th colspan="2" style="padding: 10px 15px; text-align: left; font-size: 13px; color: #1e293b;">RINCIAN TRANSAKSI DEBITUR</th></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; width: 40%; border-bottom: 1px solid #e2e8f0;">Nama Debitur</td><td style="padding: 10px 15px; font-size: 13px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + (form.namaDebitur || '-') + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Skim Kredit</td><td style="padding: 10px 15px; font-size: 13px; color: #2563eb; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + (form.skimKredit || '-') + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Plafon Kredit</td><td style="padding: 10px 15px; font-size: 13px; color: #059669; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + plafonFmt + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Tanggal Akad</td><td style="padding: 10px 15px; font-size: 13px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">' + (form.tglAkad || '-') + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Total Biaya Akad</td><td style="padding: 10px 15px; font-size: 14px; color: #1e3a8a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + nominalFmt + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b;">Uraian Biaya</td><td style="padding: 10px 15px; font-size: 13px; color: #334155;">' + (form.uraianBiaya || '-') + '</td></tr>' +
+          '</table>' +
+          '<p style="font-size: 12px; color: #94a3b8; margin-bottom: 0; text-align: center;">Dicatat oleh: ' + (userEmail || 'System User') + '</p>' +
+        '</div>' +
+        '<div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px; text-align: center; font-size: 11px; color: #64748b;">' +
+          '<strong style="color: #1e293b;">DEVELOPED BY ARDINAKA DIGITAL</strong><br>ardinakadigital@gmail.com | 08112928286' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
   MailApp.sendEmail({
     to: form.emailNotaris,
@@ -534,76 +638,48 @@ function kirimEmailRekapNotaris(form, userEmail) {
 }
 
 function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
-  var subject = "💸 INFORMASI PELIMPAHAN DANA AKAD NOTARIS - " + item.namaDebitur.toUpperCase();
-  var nominalTrxFmt = "Rp " + (parseFloat(payload.nominalTransaksikan) || 0).toLocaleString("id-ID");
-  var nominalTotalFmt = "Rp " + (parseFloat(item.nominalTotal) || 0).toLocaleString("id-ID");
-  
-  var sisaStlh = typeof payload.sisaCustom !== 'undefined' 
-    ? payload.sisaCustom 
-    : Math.max((parseFloat(item.nominalTotal) || 0) - (parseFloat(payload.nominalTransaksikan) || 0), 0);
-  
-  var sisaStlhFmt = "Rp " + sisaStlh.toLocaleString("id-ID");
+  var subject = "💸 INFORMASI PELIMPAHAN DANA AKAD NOTARIS - " + (item.namaDebitur || "").toUpperCase();
+  var nominalTrxNum = parseNominalAman(payload.nominalTransaksikan);
+  var nominalTotalNum = parseNominalAman(item.nominalTotal);
+  var sisaStlh = (typeof payload.sisaCustom !== 'undefined')
+    ? parseNominalAman(payload.sisaCustom)
+    : Math.max(nominalTotalNum - nominalTrxNum, 0);
+
+  var nominalTrxFmt = formatRpServer(nominalTrxNum);
+  var nominalTotalFmt = formatRpServer(nominalTotalNum);
+  var sisaStlhFmt = formatRpServer(sisaStlh);
   var tglPelimpahanFmt = payload.tglPelimpahanCustom || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm");
 
-  var htmlBody = `
-    <div style="font-family: 'Segoe UI', Helvetica, Arial, sans-serif; background-color: #f1f5f9; padding: 25px 15px;">
-      <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
-        
-        <div style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 25px; text-align: center; color: #ffffff;">
-          <h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.5px;">APLIKASI INPUT AKAD NOTARIS</h2>
-          <p style="margin: 5px 0 0 0; font-size: 13px; color: #d1fae5;">Pemberitahuan Pelimpahan Dana Transaksi</p>
-        </div>
+  var uraianRow = payload.uraianBiayaBaru
+    ? '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b;">Catatan / Uraian Biaya</td><td style="padding: 10px 15px; font-size: 13px; color: #334155;">' + payload.uraianBiayaBaru + '</td></tr>'
+    : '';
 
-        <div style="padding: 25px;">
-          <p style="font-size: 14px; color: #334155; margin-top: 0;">Yth. Notaris <strong>${item.sheetName}</strong>,</p>
-          <p style="font-size: 13px; color: #64748b; line-height: 1.5;">Pemberitahuan pelimpahan dana penampungan untuk debitur berikut telah berhasil diproses:</p>
-
-          <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden;">
-            <tr style="background-color: #e2e8f0;">
-              <th colspan="2" style="padding: 10px 15px; text-align: left; font-size: 13px; color: #1e293b; font-weight: 700;">RINCIAN PELIMPAHAN DANA</th>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; width: 40%; border-bottom: 1px solid #e2e8f0;">Nama Debitur</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${item.namaDebitur}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Tanggal Pelimpahan</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #0d6efd; font-weight: 700; border-bottom: 1px solid #e2e8f0;">📅 ${tglPelimpahanFmt}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Nominal Pelimpahan</td>
-              <td style="padding: 10px 15px; font-size: 14px; color: #059669; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${nominalTrxFmt}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Total Nominal Biaya</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">${nominalTotalFmt}</td>
-            </tr>
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Sisa Belum Ditransaksikan</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #dc2626; font-weight: 700; border-bottom: 1px solid #e2e8f0;">${sisaStlhFmt}</td>
-            </tr>
-            ${payload.uraianBiayaBaru ? `
-            <tr>
-              <td style="padding: 10px 15px; font-size: 13px; color: #64748b;">Catatan / Uraian Biaya</td>
-              <td style="padding: 10px 15px; font-size: 13px; color: #334155;">${payload.uraianBiayaBaru}</td>
-            </tr>` : ''}
-          </table>
-
-          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0; text-align: center;">Diproses oleh: ${userEmail || 'System User'}</p>
-        </div>
-
-        <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px; text-align: center; font-size: 11px; color: #64748b;">
-          <strong style="color: #1e293b; font-size: 12px; letter-spacing: 0.5px;">DEVELOPED BY ARDINAKA DIGITAL</strong><br>
-          <span style="display: inline-block; margin-top: 4px;">Solusi Digitalisasi & Otomasi Sistem Terpercaya</span><br>
-          <div style="margin-top: 8px; font-size: 12px;">
-            📧 <a href="mailto:ardinakadigital@gmail.com" style="color: #2563eb; text-decoration: none; font-weight: 600;">ardinakadigital@gmail.com</a> | 
-            📞 <a href="tel:08112928286" style="color: #2563eb; text-decoration: none; font-weight: 600;">08112928286</a>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  `;
+  var htmlBody =
+    '<div style="font-family: Segoe UI, Helvetica, Arial, sans-serif; background-color: #f1f5f9; padding: 25px 15px;">' +
+      '<div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0;">' +
+        '<div style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 25px; text-align: center; color: #ffffff;">' +
+          '<h2 style="margin: 0; font-size: 20px; font-weight: 700;">REKAP &amp; MONITOR PENAMPUNGAN NOTARIS</h2>' +
+          '<p style="margin: 5px 0 0 0; font-size: 13px; color: #d1fae5;">Pemberitahuan Pelimpahan Dana Transaksi</p>' +
+        '</div>' +
+        '<div style="padding: 25px;">' +
+          '<p style="font-size: 14px; color: #334155; margin-top: 0;">Yth. Notaris <strong>' + (item.sheetName || '-') + '</strong>,</p>' +
+          '<p style="font-size: 13px; color: #64748b; line-height: 1.5;">Pemberitahuan pelimpahan dana penampungan untuk debitur berikut telah berhasil diproses:</p>' +
+          '<table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border: 1px solid #e2e8f0;">' +
+            '<tr style="background-color: #e2e8f0;"><th colspan="2" style="padding: 10px 15px; text-align: left; font-size: 13px; color: #1e293b;">RINCIAN PELIMPAHAN DANA</th></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; width: 40%; border-bottom: 1px solid #e2e8f0;">Nama Debitur</td><td style="padding: 10px 15px; font-size: 13px; color: #0f172a; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + (item.namaDebitur || '-') + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Tanggal Pelimpahan</td><td style="padding: 10px 15px; font-size: 13px; color: #0d6efd; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + tglPelimpahanFmt + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Nominal Pelimpahan</td><td style="padding: 10px 15px; font-size: 14px; color: #059669; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + nominalTrxFmt + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Total Nominal Biaya</td><td style="padding: 10px 15px; font-size: 13px; color: #0f172a; border-bottom: 1px solid #e2e8f0;">' + nominalTotalFmt + '</td></tr>' +
+            '<tr><td style="padding: 10px 15px; font-size: 13px; color: #64748b; border-bottom: 1px solid #e2e8f0;">Sisa Belum Ditransaksikan</td><td style="padding: 10px 15px; font-size: 13px; color: #dc2626; font-weight: 700; border-bottom: 1px solid #e2e8f0;">' + sisaStlhFmt + '</td></tr>' +
+            uraianRow +
+          '</table>' +
+          '<p style="font-size: 12px; color: #94a3b8; margin-bottom: 0; text-align: center;">Diproses oleh: ' + (userEmail || 'System User') + '</p>' +
+        '</div>' +
+        '<div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px; text-align: center; font-size: 11px; color: #64748b;">' +
+          '<strong style="color: #1e293b;">DEVELOPED BY ARDINAKA DIGITAL</strong><br>ardinakadigital@gmail.com | 08112928286' +
+        '</div>' +
+      '</div>' +
+    '</div>';
 
   MailApp.sendEmail({
     to: payload.emailNotaris,
@@ -612,85 +688,119 @@ function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
   });
 }
 
-// PROSES PELIMPAHAN DANA + REVISI ITEM / CORET / NOMINAL BARU + AUDIT LOG LENGKAP
+// ==========================================
+// PROSES PELIMPAHAN DANA (AMAN & ANTI-MERUSAK BALANCE)
+// ==========================================
 function prosesTransaksikanDana(payload, userEmail) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    if (payload.pin !== getAppPin()) {
+    if (!payload || payload.pin !== getAppPin()) {
       return { success: false, pesan: "PIN Konfirmasi Salah! Transaksi Dibatalkan." };
     }
 
+    var parsed = parseRowIdSafe(payload.id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
+
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = payload.id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName(parsed.sheetName);
     if (!sheet) return { success: false, pesan: "Sheet tidak ditemukan!" };
 
-    var namaDebitur = sheet.getRange(rowIndex, 2).getValue().toString();
-    var nominalTotalLama = parseFloat(sheet.getRange(rowIndex, 6).getValue()) || 0;
-    var nominalSblm = parseFloat(sheet.getRange(rowIndex, 13).getValue()) || 0;
-    var nominalInputBaru = parseFloat(payload.nominalTransaksikan) || 0;
+    var rowIndex = parsed.rowIndex;
+    var rowData = sheet.getRange(rowIndex, 1, 1, 13).getValues()[0];
+
+    var namaDebitur = rowData[1] ? rowData[1].toString().trim() : "-";
+    var tglAkadIso = formatDateToIso(rowData[2]);
+    var uraianLama = rowData[3] ? rowData[3].toString().trim() : "-";
+    var nominalTotalLama = parseNominalAman(rowData[5]);
+    var logLama = rowData[9] ? rowData[9].toString() : "";
+    var skimKredit = rowData[10] ? rowData[10].toString().trim() : "-";
+    var plafon = parseNominalAman(rowData[11]);
+    var nominalSblm = parseNominalAman(rowData[12]);
+
+    var nominalInputBaru = parseNominalAman(payload.nominalTransaksikan);
+    if (nominalInputBaru <= 0) {
+      return { success: false, pesan: "Nominal pelimpahan harus lebih dari Rp 0!" };
+    }
+
+    // PROTEKSI UTAMA: Total biaya & uraian HANYA berubah jika user AKTIFKAN mode revisi
+    var isRevisiAktif = payload.isRevisiTotal === true;
+    var nominalTotalBaru = nominalTotalLama;
+
+    if (isRevisiAktif) {
+      var kandidatTotal = parseNominalAman(payload.totalBiayaBaru);
+      if (kandidatTotal <= 0) {
+        return {
+          success: false,
+          pesan: "Revisi ditolak: Total biaya baru menjadi Rp 0. Untuk keamanan balance, matikan Mode Revisi jika tidak bermaksud mengubah total biaya."
+        };
+      }
+      nominalTotalBaru = kandidatTotal;
+    }
+
     var nominalTotalDitransaksikan = nominalSblm + nominalInputBaru;
 
-    // Cek jika ada update total biaya akibat perubahan nominal rincian / coret item
-    var nominalTotalBaru = (typeof payload.totalBiayaBaru !== 'undefined' && payload.totalBiayaBaru !== null)
-      ? parseFloat(payload.totalBiayaBaru)
-      : nominalTotalLama;
+    // Validasi ANTI-OVERPAY agar saldo tidak pernah negatif / tidak balance
+    if (nominalTotalBaru > 0 && nominalTotalDitransaksikan > nominalTotalBaru) {
+      var sisaMaks = Math.max(nominalTotalBaru - nominalSblm, 0);
+      return {
+        success: false,
+        pesan: "Nominal pelimpahan (" + formatRpServer(nominalInputBaru) + ") melebihi sisa dana belum ditransaksikan (" + formatRpServer(sisaMaks) + ")! Transaksi dibatalkan agar balance tetap akurat."
+      };
+    }
 
-    var statusPenampungan = (nominalTotalDitransaksikan >= nominalTotalBaru && nominalTotalBaru > 0) 
-      ? "Sudah Ditransaksikan" 
+    var sisaSisa = Math.max(nominalTotalBaru - nominalTotalDitransaksikan, 0);
+    var statusPenampungan = (nominalTotalDitransaksikan >= nominalTotalBaru && nominalTotalBaru > 0)
+      ? "Sudah Ditransaksikan"
       : "Dalam Penampungan";
 
     var tglNowObj = new Date();
     var tglSekarangStr = Utilities.formatDate(tglNowObj, Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm");
 
-    // Susun Detail Audit Log
+    // Susun Detail Audit Log Terstruktur
     var detailLogParts = [];
-    detailLogParts.push("[" + tglSekarangStr + "] Trx Rp " + nominalInputBaru.toLocaleString("id-ID") + " oleh " + (userEmail || "User") + " (Debitur: " + namaDebitur + ")");
-    
-    if (nominalTotalBaru !== nominalTotalLama) {
-      detailLogParts.push("Revisi Total Biaya: Rp " + nominalTotalLama.toLocaleString("id-ID") + " -> Rp " + nominalTotalBaru.toLocaleString("id-ID"));
+    detailLogParts.push("[" + tglSekarangStr + "] Trx " + formatRpServer(nominalInputBaru) + " oleh " + (userEmail || "User") + " (Debitur: " + namaDebitur + ")");
+    detailLogParts.push("Sisa: " + formatRpServer(sisaSisa));
+
+    if (isRevisiAktif && nominalTotalBaru !== nominalTotalLama) {
+      detailLogParts.push("Revisi Total Biaya: " + formatRpServer(nominalTotalLama) + " -> " + formatRpServer(nominalTotalBaru));
     }
-    if (payload.uraianBiayaBaru) {
-      detailLogParts.push("Rincian: " + payload.uraianBiayaBaru);
+    if (isRevisiAktif && payload.uraianBiayaBaru) {
+      detailLogParts.push("Rincian Revisi: " + payload.uraianBiayaBaru);
     }
     if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
       detailLogParts.push("Note Pelimpahan: " + payload.catatanTambahan.trim());
     }
 
-    var logLama = sheet.getRange(rowIndex, 10).getValue().toString();
-    var logBaru = logLama + "\n" + detailLogParts.join(" | ");
+    var logBaru = (logLama ? logLama + "\n" : "") + detailLogParts.join(" | ");
 
-    // Update Kolom D (Uraian Biaya) jika ada perubahan
-    if (payload.uraianBiayaBaru) {
-      sheet.getRange(rowIndex, 4).setValue(payload.uraianBiayaBaru);
+    // Update Kolom D & F HANYA jika Mode Revisi benar-benar diaktifkan
+    if (isRevisiAktif) {
+      if (payload.uraianBiayaBaru) {
+        sheet.getRange(rowIndex, 4).setValue(payload.uraianBiayaBaru);
+      }
+      if (nominalTotalBaru !== nominalTotalLama) {
+        sheet.getRange(rowIndex, 6).setValue(nominalTotalBaru).setNumberFormat('_-Rp* #,##0.00_-;_-Rp* (#,##0.00)_-;_-Rp* "-"??_-;_-@_-');
+      }
     }
 
-    // Update Kolom F (Total Biaya) jika berubah
-    if (nominalTotalBaru !== nominalTotalLama) {
-      sheet.getRange(rowIndex, 6).setValue(nominalTotalBaru);
-    }
-
-    sheet.getRange(rowIndex, 8).setValue(tglNowObj).setNumberFormat('yyyy-mm-dd'); 
+    // Update hanya kolom transaksi: H (tgl pelimpahan), I (status), J (audit log), M (total ditransaksikan)
+    sheet.getRange(rowIndex, 8).setValue(tglNowObj).setNumberFormat('yyyy-mm-dd');
     sheet.getRange(rowIndex, 9).setValue(statusPenampungan);
-    sheet.getRange(rowIndex, 10).setValue(logBaru); 
-    sheet.getRange(rowIndex, 13).setValue(nominalTotalDitransaksikan);
+    sheet.getRange(rowIndex, 10).setValue(logBaru);
+    sheet.getRange(rowIndex, 13).setValue(nominalTotalDitransaksikan).setNumberFormat('#,##0');
 
     SpreadsheetApp.flush();
-
-    var sisaSisa = Math.max(nominalTotalBaru - nominalTotalDitransaksikan, 0);
 
     var statusEmailInfo = "";
     if (payload.kirimEmail && payload.emailNotaris) {
       try {
         var itemData = {
           namaDebitur: namaDebitur,
-          sheetName: sheetName,
+          sheetName: parsed.sheetName,
           nominalTotal: nominalTotalBaru
         };
-        var uraianEmail = payload.uraianBiayaBaru || "";
+        var uraianEmail = (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama;
         if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
           uraianEmail += (uraianEmail ? " | Note: " : "Note: ") + payload.catatanTambahan.trim();
         }
@@ -704,20 +814,30 @@ function prosesTransaksikanDana(payload, userEmail) {
         kirimEmailTransaksikanNotaris(itemData, payloadEmail, userEmail);
         statusEmailInfo = " & Email pelimpahan terkirim ke " + payload.emailNotaris;
       } catch (errEmail) {
-        statusEmailInfo = " (Catatan: Pelimpahan berhasil, namun email gagal terkirim: " + errEmail.toString() + ")";
+        statusEmailInfo = " (Pelimpahan berhasil, namun email gagal terkirim: " + errEmail.toString() + ")";
       }
     }
 
-    return { 
-      success: true, 
-      pesan: "Pelimpahan dana Rp " + nominalInputBaru.toLocaleString("id-ID") + " berhasil diproses!" + statusEmailInfo,
+    return {
+      success: true,
+      pesan: "Pelimpahan dana " + formatRpServer(nominalInputBaru) + " berhasil diproses! Sisa: " + formatRpServer(sisaSisa) + "." + statusEmailInfo,
       dataTrx: {
-        sheetName: sheetName,
+        id: payload.id,
+        sheetName: parsed.sheetName,
         namaDebitur: namaDebitur,
+        skimKredit: skimKredit,
+        plafon: plafon,
+        tglAkad: tglAkadIso,
+        uraianBiaya: (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama,
         nominalTrx: nominalInputBaru,
+        nominalSebelum: nominalSblm,
         nominalTotal: nominalTotalBaru,
         sisaNominal: sisaSisa,
-        tglPelimpahan: tglSekarangStr
+        statusPenampungan: statusPenampungan,
+        catatanTambahan: (payload.catatanTambahan || "").trim(),
+        actor: userEmail || "User",
+        tglPelimpahan: tglSekarangStr,
+        refLog: detailLogParts.join(" | ")
       }
     };
   } catch (err) {
@@ -728,13 +848,13 @@ function prosesTransaksikanDana(payload, userEmail) {
 }
 
 // ==========================================
-// FUNGSI BARU: PEMBATALAN / ROLLBACK TRANSAKSI PELIMPAHAN (TANPA HAPUS RIWAYAT)
+// PEMBATALAN / ROLLBACK TRANSAKSI PELIMPAHAN (TANPA HAPUS RIWAYAT)
 // ==========================================
 function batalkanPelimpahanDana(payload, userEmail) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    if (payload.pin !== getAppPin()) {
+    if (!payload || payload.pin !== getAppPin()) {
       return { success: false, pesan: "PIN Konfirmasi Salah! Pembatalan Dibatalkan." };
     }
 
@@ -742,48 +862,51 @@ function batalkanPelimpahanDana(payload, userEmail) {
       return { success: false, pesan: "Catatan / Alasan pembatalan wajib diisi!" };
     }
 
+    var parsed = parseRowIdSafe(payload.id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
+
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = payload.id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName(parsed.sheetName);
     if (!sheet) return { success: false, pesan: "Sheet tidak ditemukan!" };
 
+    var rowIndex = parsed.rowIndex;
     var namaDebitur = sheet.getRange(rowIndex, 2).getValue().toString();
-    var nominalTotal = parseFloat(sheet.getRange(rowIndex, 6).getValue()) || 0;
-    var nominalSblm = parseFloat(sheet.getRange(rowIndex, 13).getValue()) || 0;
-    var nominalBatal = parseFloat(payload.nominalBatal) || 0;
+    var nominalTotal = parseNominalAman(sheet.getRange(rowIndex, 6).getValue());
+    var nominalSblm = parseNominalAman(sheet.getRange(rowIndex, 13).getValue());
+    var nominalBatal = parseNominalAman(payload.nominalBatal);
 
     if (nominalBatal <= 0 || nominalBatal > nominalSblm) {
-      return { success: false, pesan: "Nominal pembatalan tidak valid (melebihi saldo yang sudah ditransaksikan)!" };
+      return { success: false, pesan: "Nominal pembatalan tidak valid (melebihi saldo yang sudah ditransaksikan: " + formatRpServer(nominalSblm) + ")!" };
     }
 
     var nominalSetelahBatal = Math.max(nominalSblm - nominalBatal, 0);
-    var statusPenampunganBaru = (nominalSetelahBatal >= nominalTotal && nominalTotal > 0) 
-      ? "Sudah Ditransaksikan" 
+    var sisaSetelahBatal = Math.max(nominalTotal - nominalSetelahBatal, 0);
+    var statusPenampunganBaru = (nominalSetelahBatal >= nominalTotal && nominalTotal > 0)
+      ? "Sudah Ditransaksikan"
       : "Dalam Penampungan";
 
     var tglNowObj = new Date();
     var tglSekarangStr = Utilities.formatDate(tglNowObj, Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm");
 
     var logLama = sheet.getRange(rowIndex, 10).getValue().toString();
-    var logPembatalan = "[" + tglSekarangStr + "] PEMBATALAN TRX Rp " + nominalBatal.toLocaleString("id-ID") +
+    var logPembatalan = "[" + tglSekarangStr + "] PEMBATALAN TRX " + formatRpServer(nominalBatal) +
                         " oleh " + (userEmail || "User") +
                         " (Debitur: " + namaDebitur + ")" +
+                        " | Sisa Baru: " + formatRpServer(sisaSetelahBatal) +
                         (payload.refLog ? " | Ref: " + payload.refLog : "") +
                         " | Alasan: " + payload.alasanBatal.trim();
 
-    var logBaru = logLama + "\n" + logPembatalan;
+    var logBaru = (logLama ? logLama + "\n" : "") + logPembatalan;
 
     sheet.getRange(rowIndex, 9).setValue(statusPenampunganBaru);
     sheet.getRange(rowIndex, 10).setValue(logBaru);
-    sheet.getRange(rowIndex, 13).setValue(nominalSetelahBatal);
+    sheet.getRange(rowIndex, 13).setValue(nominalSetelahBatal).setNumberFormat('#,##0');
 
     SpreadsheetApp.flush();
 
     return {
       success: true,
-      pesan: "Pembatalan transaksi Rp " + nominalBatal.toLocaleString("id-ID") + " berhasil dicatat! Saldo kembali ke penampungan dan riwayat lama tetap tersimpan."
+      pesan: "Pembatalan transaksi " + formatRpServer(nominalBatal) + " berhasil dicatat! Saldo kembali ke penampungan (Sisa: " + formatRpServer(sisaSetelahBatal) + ")."
     };
   } catch (err) {
     return { success: false, pesan: "Gagal membatalkan transaksi: " + err.toString() };
@@ -794,13 +917,14 @@ function batalkanPelimpahanDana(payload, userEmail) {
 
 function getRiwayatPelimpahanList(id) {
   try {
+    var parsed = parseRowIdSafe(id);
+    if (!parsed) return { success: false, options: [] };
+
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName(parsed.sheetName);
     if (!sheet) return { success: false, options: [] };
 
+    var rowIndex = parsed.rowIndex;
     var logRaw = sheet.getRange(rowIndex, 10).getValue().toString();
     var lines = logRaw.split("\n");
     var listTrx = [];
@@ -814,9 +938,9 @@ function getRiwayatPelimpahanList(id) {
     if (listTrx.length === 0) {
       var tglCol = sheet.getRange(rowIndex, 8).getValue();
       var tglFmt = formatDateToIso(tglCol);
-      var nomTrx = parseFloat(sheet.getRange(rowIndex, 13).getValue()) || 0;
+      var nomTrx = parseNominalAman(sheet.getRange(rowIndex, 13).getValue());
       if (nomTrx > 0) {
-        listTrx.push("[" + tglFmt + "] Trx Rp " + nomTrx.toLocaleString("id-ID"));
+        listTrx.push("[" + tglFmt + "] Trx " + formatRpServer(nomTrx));
       }
     }
 
@@ -828,17 +952,17 @@ function getRiwayatPelimpahanList(id) {
 
 function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, userEmail) {
   try {
-    var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
-    var parts = id.split("_");
-    var sheetName = parts[0];
-    var rowIndex = parseInt(parts[1]);
-    var sheet = ss.getSheetByName(sheetName);
-    if (!sheet) return { success: false, pesan: "Sheet Notaris " + sheetName + " tidak ditemukan!" };
+    var parsed = parseRowIdSafe(id);
+    if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
 
-    var row = sheet.getRange(rowIndex, 1, 1, 13).getValues()[0];
+    var ss = SpreadsheetApp.openById(ID_SPREADSHEET);
+    var sheet = ss.getSheetByName(parsed.sheetName);
+    if (!sheet) return { success: false, pesan: "Sheet Notaris " + parsed.sheetName + " tidak ditemukan!" };
+
+    var row = sheet.getRange(parsed.rowIndex, 1, 1, 13).getValues()[0];
     var namaDebitur = row[1] ? row[1].toString().trim() : "-";
-    var nominalTotal = parseFloat(row[5]) || 0;
-    var nominalTrxTotal = parseFloat(row[12]) || 0;
+    var nominalTotal = parseNominalAman(row[5]);
+    var nominalTrxTotal = parseNominalAman(row[12]);
 
     if (jenisEmail === 'pelimpahan') {
       var tglPelimpahanSelected = formatDateToIso(row[7]);
@@ -851,8 +975,7 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
         }
         var matchNom = selectedLogText.match(/Trx Rp\s*([\d\.,]+)/i);
         if (matchNom && matchNom[1]) {
-          var cleanNom = matchNom[1].replace(/\./g, '').replace(',', '.');
-          nominalPelimpahanSelected = parseFloat(cleanNom) || nominalTrxTotal;
+          nominalPelimpahanSelected = parseNominalAman(matchNom[1]) || nominalTrxTotal;
         }
       }
 
@@ -860,7 +983,7 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
 
       var itemData = {
         namaDebitur: namaDebitur,
-        sheetName: sheetName,
+        sheetName: parsed.sheetName,
         nominalTotal: nominalTotal
       };
 
@@ -873,20 +996,20 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
       };
 
       kirimEmailTransaksikanNotaris(itemData, payload, userEmail);
-      return { 
-        success: true, 
+      return {
+        success: true,
         pesan: "Email Pelimpahan Tanggal " + tglPelimpahanSelected + " (" + namaDebitur + ") berhasil terkirim ke " + emailNotaris + "!"
       };
     } else {
       var formObj = {
-        notaris: sheetName,
+        notaris: parsed.sheetName,
         namaDebitur: namaDebitur,
         tglAkad: formatDateToIso(row[2]),
         uraianBiaya: row[3] ? row[3].toString().trim() : "-",
         nominal: nominalTotal,
         catatanAlko: row[6] ? row[6].toString().trim() : "-",
         skimKredit: row[10] ? row[10].toString().trim() : "-",
-        plafon: parseFloat(row[11]) || 0,
+        plafon: parseNominalAman(row[11]),
         emailNotaris: emailNotaris
       };
       kirimEmailRekapNotaris(formObj, userEmail);
@@ -898,7 +1021,88 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
 }
 
 // ==========================================
-// PDF GENERATOR SERVICE
+// PDF GENERATOR: SLIP RENCANA / BUKTI / CETAK ULANG / AUDIT
+// ==========================================
+function generateSlipPelimpahanPDF(payload) {
+  try {
+    if (!payload) return { success: false, pesan: "Data slip kosong!" };
+
+    var mode = (payload.mode || "RENCANA").toUpperCase();
+    var isPembatalan = payload.isPembatalan === true;
+    var nomUtama = parseNominalAman(payload.nominalUtama);
+    var totalBiaya = parseNominalAman(payload.totalBiaya);
+    var sudahSebelum = parseNominalAman(payload.sudahSebelum);
+    var sisaSetelah = (typeof payload.sisaSetelah !== 'undefined')
+      ? parseNominalAman(payload.sisaSetelah)
+      : (isPembatalan
+          ? Math.max(totalBiaya - Math.max(sudahSebelum - nomUtama, 0), 0)
+          : Math.max(totalBiaya - (sudahSebelum + nomUtama), 0));
+
+    var judul = "SLIP LAMPIRAN RENCANA PELIMPAHAN DANA";
+    var labelNom = "Nominal yang Akan Ditransaksikan";
+    if (mode === "BUKTI") {
+      judul = "BUKTI PELIMPAHAN DANA NOTARIS";
+      labelNom = "Nominal Ditransaksikan";
+    } else if (mode === "REPRINT") {
+      judul = isPembatalan ? "BUKTI PEMBATALAN PELIMPAHAN (CETAK ULANG)" : "BUKTI PELIMPAHAN DANA (CETAK ULANG)";
+      labelNom = isPembatalan ? "Nominal Dibatalkan / Dikembalikan" : "Nominal Ditransaksikan";
+    } else if (mode === "AUDIT") {
+      judul = "ARSIP RIWAYAT AUDIT LOG TRANSAKSI";
+      labelNom = "Total Terbayar";
+    }
+
+    var nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm") + " WIB";
+    var refNum = payload.noRef || ("SLIP-" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd-HHmmss"));
+
+    var slipObj = {
+      mode: mode,
+      isPembatalan: isPembatalan,
+      judulDokumen: judul,
+      labelNominalUtama: labelNom,
+      noRef: refNum,
+      tglCetak: nowStr,
+      tglTransaksi: payload.tglTransaksi || nowStr,
+      notaris: payload.notaris || "-",
+      namaDebitur: payload.namaDebitur || "-",
+      skimKredit: payload.skimKredit || "-",
+      plafonFmt: formatRpServer(payload.plafon),
+      tglAkad: payload.tglAkad || "-",
+      statusLabel: payload.statusLabel || "Dalam Penampungan",
+      nominalUtamaFmt: formatRpServer(nomUtama),
+      terbilang: terbilangRupiahServer(nomUtama),
+      totalBiayaFmt: formatRpServer(totalBiaya),
+      sudahSebelumFmt: formatRpServer(sudahSebelum),
+      sisaSetelahFmt: formatRpServer(sisaSetelah),
+      uraianBiaya: payload.uraianBiaya || "-",
+      catatan: payload.catatan || "-",
+      refLog: payload.refLog || "",
+      logLines: payload.logLines || [],
+      actor: payload.actor || "User"
+    };
+
+    var template = HtmlService.createTemplateFromFile('SlipPelimpahanPDF');
+    template.slip = slipObj;
+
+    var htmlContent = template.evaluate().getContent();
+    var safeDeb = (slipObj.namaDebitur || "Debitur").replace(/[^a-zA-Z0-9]/g, "_").substring(0, 28);
+    var prefixFile = (mode === "RENCANA") ? "Slip_Rencana_" : ((mode === "REPRINT") ? "Reprint_Slip_" : ((mode === "AUDIT") ? "Audit_Log_" : "Bukti_Trx_"));
+    var fileName = prefixFile + safeDeb + "_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd_HHmm") + ".pdf";
+
+    var blob = Utilities.newBlob(htmlContent, 'text/html', 'Slip.html').getAs('application/pdf');
+    blob.setName(fileName);
+
+    return {
+      success: true,
+      base64: Utilities.base64Encode(blob.getBytes()),
+      filename: fileName
+    };
+  } catch (err) {
+    return { success: false, pesan: "Gagal membuat PDF Slip: " + err.toString() };
+  }
+}
+
+// ==========================================
+// PDF GENERATOR: LAPORAN REKAPITULASI
 // ==========================================
 function generateLaporanPDF(filters) {
   try {
@@ -912,7 +1116,7 @@ function generateLaporanPDF(filters) {
     var showKpi = filters.showKpi !== false;
 
     var filteredData = dataRes.data.filter(function(item) {
-      var matchKw = (kw === "") || 
+      var matchKw = (kw === "") ||
                     (item.namaDebitur && item.namaDebitur.toLowerCase().indexOf(kw) !== -1) ||
                     (item.uraianBiaya && item.uraianBiaya.toLowerCase().indexOf(kw) !== -1) ||
                     (item.skimKredit && item.skimKredit.toLowerCase().indexOf(kw) !== -1);
@@ -984,18 +1188,11 @@ function pancinganOtorisasiPaksa() {
   var sisaQuota = MailApp.getRemainingDailyQuota();
   Logger.log("4. Email Eksekutor: " + emailEksekutor + " | Quota Email: " + sisaQuota);
 
-  Logger.log("==================================================");
-  Logger.log("🔥 OTORISASI HAK AKSES BERHASIL DIVERIFIKASI! 🔥");
-  Logger.log("📧 SEMUA EMAIL AKAN DIKIRIM ATAS NAMA: " + emailEksekutor);
-  Logger.log("==================================================");
-
   return "BERHASIL DI-OTORISASI OLEH: " + emailEksekutor;
 }
 
 function cekKesiapanAplikasiPublik() {
-  Logger.log("=== MEMULAI DIAGNOSA KESIAPAN AKSES PUBLIK ===");
   var laporan = [];
-
   var emailEksekutor = Session.getEffectiveUser().getEmail();
   laporan.push("1. Executed As (Developer): " + emailEksekutor);
 
@@ -1025,9 +1222,6 @@ function cekKesiapanAplikasiPublik() {
     laporan.push("4. Layanan Email ERROR ❌: " + e.toString());
   }
 
-  Logger.log("\n--- HASIL DIAGNOSA KESIAPAN ---");
-  laporan.forEach(function(item) { Logger.log(item); });
-  Logger.log("==================================================");
-
+  Logger.log(laporan.join("\n"));
   return laporan.join("\n");
 }

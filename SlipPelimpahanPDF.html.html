@@ -1,0 +1,371 @@
+<!-- ==========================================
+// FILE: SlipPelimpahanPDF.html
+// TEMPLATE SLIP LAMPIRAN RENCANA PELIMPAHAN & BUKTI CETAK ULANG
+// 1. Mode: RENCANA (Cetak Nominal yang Akan Ditransaksikan sebagai Lampiran)
+// 2. Mode: BUKTI (Cetak Saat / Setelah Transaksi Berhasil)
+// 3. Mode: REPRINT (Cetak Ulang dari Modal Review Riwayat)
+// 4. Mode: AUDIT (Cetak Semua Riwayat Audit Log Debitur)
+// ========================================== -->
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title><?= slip.judulDokumen ?></title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 11px;
+      color: #0f172a;
+      margin: 0;
+      padding: 22px 26px;
+      background: #ffffff;
+    }
+    .watermark {
+      position: fixed;
+      top: 42%;
+      left: 16%;
+      font-size: 56px;
+      font-weight: 900;
+      color: rgba(220, 38, 38, 0.08);
+      transform: rotate(-28deg);
+      letter-spacing: 6px;
+      z-index: 0;
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+    .doc-wrapper {
+      position: relative;
+      z-index: 1;
+      border: 1.5px solid #1F3864;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .doc-header {
+      background-color: #1F3864;
+      color: #ffffff;
+      padding: 14px 18px;
+      border-bottom: 4px solid #d4af37;
+    }
+    .doc-header table { width: 100%; border-collapse: collapse; }
+    .doc-header h1 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .doc-header .sub {
+      margin: 3px 0 0 0;
+      font-size: 10px;
+      color: #cbd5e1;
+    }
+    .badge-mode {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 9.5px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .badge-rencana { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .badge-bukti { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+    .badge-reprint { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+    .badge-audit { background: #dbeafe; color: #1e3a8a; border: 1px solid #3b82f6; }
+
+    .doc-body { padding: 16px 18px; }
+
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 10.5px;
+    }
+    .meta-table td {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      vertical-align: top;
+    }
+    .meta-label {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: bold;
+      width: 22%;
+    }
+    .meta-value { width: 28%; color: #0f172a; }
+
+    .highlight-box {
+      border: 1.5px solid #1F3864;
+      background: #f8fafc;
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .highlight-title {
+      font-size: 9.5px;
+      font-weight: bold;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+    .highlight-nominal {
+      font-size: 20px;
+      font-weight: bold;
+      color: #1F3864;
+      margin: 0 0 4px 0;
+    }
+    .highlight-terbilang {
+      font-size: 10px;
+      font-style: italic;
+      color: #334155;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 5px;
+      margin-top: 5px;
+    }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 10.5px;
+    }
+    .summary-table th {
+      background: #1F3864;
+      color: #ffffff;
+      padding: 6px 8px;
+      border: 1px solid #1F3864;
+      text-align: left;
+      font-size: 10px;
+    }
+    .summary-table td {
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+    }
+    .text-end { text-align: right; }
+    .text-center { text-align: center; }
+    .fw-bold { font-weight: bold; }
+    .text-danger { color: #b91c1c; }
+    .text-success { color: #15803d; }
+
+    .section-title {
+      font-size: 10px;
+      font-weight: bold;
+      color: #1F3864;
+      text-transform: uppercase;
+      border-left: 3px solid #1F3864;
+      padding-left: 6px;
+      margin: 12px 0 6px 0;
+    }
+
+    .note-box {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 10px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .log-item {
+      border: 1px solid #cbd5e1;
+      border-left: 3px solid #1F3864;
+      padding: 6px 8px;
+      margin-bottom: 5px;
+      font-family: 'Courier New', monospace;
+      font-size: 9.5px;
+      background: #f8fafc;
+      line-height: 1.35;
+      page-break-inside: avoid;
+    }
+    .log-item.batal { border-left-color: #dc2626; background: #fef2f2; }
+    .log-item.trx { border-left-color: #16a34a; background: #f0fdf4; }
+
+    .ttd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 22px;
+      page-break-inside: avoid;
+    }
+    .ttd-table td {
+      width: 33.33%;
+      text-align: center;
+      vertical-align: top;
+      padding: 0 8px;
+      font-size: 10px;
+    }
+    .ttd-space { height: 54px; }
+    .ttd-line {
+      border-top: 1px solid #0f172a;
+      display: inline-block;
+      min-width: 145px;
+      padding-top: 3px;
+      font-weight: bold;
+    }
+
+    .doc-footer {
+      background: #f1f5f9;
+      border-top: 1px solid #cbd5e1;
+      padding: 7px 16px;
+      font-size: 8.5px;
+      color: #64748b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <? if (slip.mode === 'REPRINT') { ?>
+    <div class="watermark">CETAK ULANG</div>
+  <? } ?>
+
+  <div class="doc-wrapper">
+    <!-- HEADER -->
+    <div class="doc-header">
+      <table>
+        <tr>
+          <td style="width: 72%;">
+            <h1><?= slip.judulDokumen ?></h1>
+            <p class="sub">Sistem Rekapitulasi &amp; Monitoring Penampungan Dana Notaris &bull; Dicetak: <?= slip.tglCetak ?></p>
+          </td>
+          <td style="width: 28%; text-align: right; vertical-align: middle;">
+            <? if (slip.mode === 'RENCANA') { ?>
+              <span class="badge-mode badge-rencana">Lampiran Rencana</span>
+            <? } else if (slip.mode === 'REPRINT') { ?>
+              <span class="badge-mode badge-reprint">Cetak Ulang (Reprint)</span>
+            <? } else if (slip.mode === 'AUDIT') { ?>
+              <span class="badge-mode badge-audit">Arsip Audit Log</span>
+            <? } else { ?>
+              <span class="badge-mode badge-bukti">Bukti Pelimpahan</span>
+            <? } ?>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="doc-body">
+      <!-- INFORMASI TRANSAKSI -->
+      <table class="meta-table">
+        <tr>
+          <td class="meta-label">No. Referensi</td>
+          <td class="meta-value fw-bold"><?= slip.noRef ?></td>
+          <td class="meta-label">Notaris</td>
+          <td class="meta-value fw-bold"><?= slip.notaris ?></td>
+        </tr>
+        <tr>
+          <td class="meta-label">Nama Debitur</td>
+          <td class="meta-value fw-bold"><?= slip.namaDebitur ?></td>
+          <td class="meta-label">Skim Kredit</td>
+          <td class="meta-value"><?= slip.skimKredit ?></td>
+        </tr>
+        <tr>
+          <td class="meta-label">Tanggal Akad</td>
+          <td class="meta-value"><?= slip.tglAkad ?></td>
+          <td class="meta-label">Plafon Kredit</td>
+          <td class="meta-value"><?= slip.plafonFmt ?></td>
+        </tr>
+        <tr>
+          <td class="meta-label">Tgl. Transaksi / Log</td>
+          <td class="meta-value fw-bold"><?= slip.tglTransaksi ?></td>
+          <td class="meta-label">Status Penampungan</td>
+          <td class="meta-value fw-bold"><?= slip.statusLabel ?></td>
+        </tr>
+      </table>
+
+      <? if (slip.mode !== 'AUDIT') { ?>
+        <!-- HIGHLIGHT NOMINAL UTAMA -->
+        <div class="highlight-box">
+          <div class="highlight-title"><?= slip.labelNominalUtama ?></div>
+          <div class="highlight-nominal <?= slip.isPembatalan ? 'text-danger' : '' ?>"><?= slip.nominalUtamaFmt ?></div>
+          <div class="highlight-terbilang">Terbilang: <strong>"<?= slip.terbilang ?>"</strong></div>
+        </div>
+
+        <!-- RINGKASAN BALANCE -->
+        <div class="section-title">Ringkasan Balance Dana Penampungan</div>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>Keterangan Saldo</th>
+              <th class="text-end" style="width: 30%;">Nominal (Rp)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Total Biaya Akad (Sesuai Catatan)</td>
+              <td class="text-end fw-bold"><?= slip.totalBiayaFmt ?></td>
+            </tr>
+            <tr>
+              <td>Sudah Ditransaksikan Sebelumnya</td>
+              <td class="text-end"><?= slip.sudahSebelumFmt ?></td>
+            </tr>
+            <tr>
+              <td class="fw-bold"><?= slip.labelNominalUtama ?></td>
+              <td class="text-end fw-bold <?= slip.isPembatalan ? 'text-danger' : 'text-success' ?>"><?= slip.nominalUtamaFmt ?></td>
+            </tr>
+            <tr style="background: #f8fafc;">
+              <td class="fw-bold">Sisa Saldo Belum Ditransaksikan (Setelah Transaksi)</td>
+              <td class="text-end fw-bold text-danger"><?= slip.sisaSetelahFmt ?></td>
+            </tr>
+          </tbody>
+        </table>
+      <? } ?>
+
+      <!-- URAIAN / RINCIAN BIAYA -->
+      <div class="section-title">Rincian / Uraian Biaya</div>
+      <div class="note-box" style="background: #f8fafc; border-color: #cbd5e1;">
+        <?= slip.uraianBiaya ?>
+      </div>
+
+      <? if (slip.catatan && slip.catatan !== '-') { ?>
+        <div class="section-title">Catatan / Keterangan Tambahan</div>
+        <div class="note-box"><?= slip.catatan ?></div>
+      <? } ?>
+
+      <? if (slip.refLog && slip.refLog !== '') { ?>
+        <div class="section-title">Referensi Catatan Riwayat</div>
+        <div class="log-item <?= slip.isPembatalan ? 'batal' : 'trx' ?>"><?= slip.refLog ?></div>
+      <? } ?>
+
+      <? if (slip.mode === 'AUDIT' && slip.logLines && slip.logLines.length > 0) { ?>
+        <div class="section-title">Daftar Riwayat Audit Log Lengkap</div>
+        <? for (var i = 0; i < slip.logLines.length; i++) {
+             var line = slip.logLines[i];
+             var cls = '';
+             if (line.indexOf('PEMBATALAN TRX') !== -1) cls = 'batal';
+             else if (line.indexOf('Trx Rp') !== -1) cls = 'trx';
+        ?>
+          <div class="log-item <?= cls ?>"><?= line ?></div>
+        <? } ?>
+      <? } ?>
+
+      <!-- TANDA TANGAN -->
+      <table class="ttd-table">
+        <tr>
+          <td>
+            <div>Disiapkan / Diinput Oleh,</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-line"><?= slip.actor ?></div>
+          </td>
+          <td>
+            <div>Diperiksa Oleh,<br>Penyelia Admin Kredit</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+          </td>
+          <td>
+            <div>Mengetahui,<br>Pemimpin / Pejabat Berwenang</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="doc-footer">
+      Dokumen ini dihasilkan secara otomatis oleh Sistem Rekapitulasi Penampungan Notaris &bull; Developed by <strong>ARDINAKA DIGITAL</strong>
+    </div>
+  </div>
+
+</body>
+</html>
