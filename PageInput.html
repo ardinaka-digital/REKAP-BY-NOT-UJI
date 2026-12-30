@@ -1,3 +1,16 @@
+<style>
+  .biaya-card .input-biaya-container,
+  .biaya-card input,
+  .biaya-card .input-group {
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+  }
+  .biaya-card .input-group-text {
+    cursor: default;
+  }
+</style>
+
 <!-- ==========================================
 // PAGE INPUT HTML
 // 1. Feature: Form Input Data Debitur & Akad Kredit Manual
@@ -104,15 +117,15 @@
           <div class="row g-2" id="wrapperBiayaNotaris">
             <!-- 1. PK -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_PK')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_PK\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Perjanjian Kredit (PK)</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="PK" id="chk_PK" data-num-id="num_PK" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_PK">
+                <div class="input-biaya-container d-none mt-2" id="container_num_PK" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PK" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_PK" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -120,15 +133,15 @@
 
             <!-- 2. HT -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_HT')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_HT\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Hak Tanggungan (HT)</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="HT" id="chk_HT" data-num-id="num_HT" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_HT">
+                <div class="input-biaya-container d-none mt-2" id="container_num_HT" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_HT" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_HT" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -136,15 +149,15 @@
 
             <!-- 3. Fidusia -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_Fidusia')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_Fidusia\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Akta Fidusia (FEO)</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Akta Fidusia (FEO)" id="chk_Fidusia" data-num-id="num_Fidusia" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_Fidusia">
+                <div class="input-biaya-container d-none mt-2" id="container_num_Fidusia" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Fidusia" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_Fidusia" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -152,15 +165,15 @@
 
             <!-- 4. SKMH -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_SKMH')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_SKMH\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">SKMH</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="SKMH" id="chk_SKMH" data-num-id="num_SKMH" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_SKMH">
+                <div class="input-biaya-container d-none mt-2" id="container_num_SKMH" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_SKMH" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_SKMH" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -168,15 +181,15 @@
 
             <!-- 5. Pengecekan Sertipikat -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_PengecekanSertipikat')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_PengecekanSertipikat\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Pengecekan Sertipikat</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Pengecekan Sertipikat" id="chk_PengecekanSertipikat" data-num-id="num_PengecekanSertipikat" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_PengecekanSertipikat">
+                <div class="input-biaya-container d-none mt-2" id="container_num_PengecekanSertipikat" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PengecekanSertipikat" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_PengecekanSertipikat" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -184,15 +197,15 @@
 
             <!-- 6. Cek Biasa + PNBP -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_CekBiasaPNBP')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_CekBiasaPNBP\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Cek Biasa + PNBP</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Cek Biasa + PNBP" id="chk_CekBiasaPNBP" data-num-id="num_CekBiasaPNBP" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_CekBiasaPNBP">
+                <div class="input-biaya-container d-none mt-2" id="container_num_CekBiasaPNBP" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_CekBiasaPNBP" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_CekBiasaPNBP" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -200,15 +213,15 @@
 
             <!-- 7. Roya -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_Roya')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_Roya\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Roya</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Roya" id="chk_Roya" data-num-id="num_Roya" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_Roya">
+                <div class="input-biaya-container d-none mt-2" id="container_num_Roya" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Roya" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_Roya" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -216,15 +229,15 @@
 
             <!-- 8. Legalisasi -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_Legalisasi')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_Legalisasi\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Legalisasi</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Legalisasi" id="chk_Legalisasi" data-num-id="num_Legalisasi" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_Legalisasi">
+                <div class="input-biaya-container d-none mt-2" id="container_num_Legalisasi" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Legalisasi" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_Legalisasi" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -232,15 +245,15 @@
 
             <!-- 9. Waarmeking -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_Waarmeking')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_Waarmeking\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Waarmeking</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Waarmeking" id="chk_Waarmeking" data-num-id="num_Waarmeking" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_Waarmeking">
+                <div class="input-biaya-container d-none mt-2" id="container_num_Waarmeking" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Waarmeking" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_Waarmeking" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -248,15 +261,15 @@
 
             <!-- 10. Kuasa Menjual -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_KuasaMenjual')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_KuasaMenjual\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Kuasa Menjual</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Kuasa Menjual" id="chk_KuasaMenjual" data-num-id="num_KuasaMenjual" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_KuasaMenjual">
+                <div class="input-biaya-container d-none mt-2" id="container_num_KuasaMenjual" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_KuasaMenjual" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_KuasaMenjual" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -264,15 +277,15 @@
 
             <!-- 11. Pengoperan Hak -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_PengoperanHak')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_PengoperanHak\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Pengoperan Hak & Kuasa Jual</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Pengoperan Hak dan Kuasa Jual" id="chk_PengoperanHak" data-num-id="num_PengoperanHak" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_PengoperanHak">
+                <div class="input-biaya-container d-none mt-2" id="container_num_PengoperanHak" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PengoperanHak" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_PengoperanHak" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -280,15 +293,15 @@
 
             <!-- 12. Bortogh CG -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_BortoghCG')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_BortoghCG\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Bortogh - Corporate Guarantee</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Bortogh - Corporate Guarantee" id="chk_BortoghCG" data-num-id="num_BortoghCG" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_BortoghCG">
+                <div class="input-biaya-container d-none mt-2" id="container_num_BortoghCG" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_BortoghCG" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_BortoghCG" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -296,15 +309,15 @@
 
             <!-- 13. Cross Default -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_CrossDefault')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_CrossDefault\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Cross Default</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Cross Default" id="chk_CrossDefault" data-num-id="num_CrossDefault" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_CrossDefault">
+                <div class="input-biaya-container d-none mt-2" id="container_num_CrossDefault" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_CrossDefault" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_CrossDefault" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -312,15 +325,15 @@
 
             <!-- 14. Pembagian Jaminan -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_PembagianJaminan')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_PembagianJaminan\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Pembagian Jaminan</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Pembagian Jaminan" id="chk_PembagianJaminan" data-num-id="num_PembagianJaminan" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_PembagianJaminan">
+                <div class="input-biaya-container d-none mt-2" id="container_num_PembagianJaminan" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PembagianJaminan" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_PembagianJaminan" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -328,15 +341,15 @@
 
             <!-- 15. Pengosongan -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_Pengosongan')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_Pengosongan\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Pengosongan</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Pengosongan" id="chk_Pengosongan" data-num-id="num_Pengosongan" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_Pengosongan">
+                <div class="input-biaya-container d-none mt-2" id="container_num_Pengosongan" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_Pengosongan" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_Pengosongan" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -344,15 +357,15 @@
 
             <!-- 16. PIJB -->
             <div class="col-12 col-sm-6 col-md-4">
-              <div class="biaya-card" onclick="clickBiayaCard('chk_PIJB')">
+              <div class="biaya-card" onclick="clickBiayaCard(\'chk_PIJB\', event)">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-bold text-navy small">Perjanjian Ikatan Jual beli</span>
                   <input class="form-check-input chk-biaya" type="checkbox" value="Perjanjian Ikatan Jual beli" id="chk_PIJB" data-num-id="num_PIJB" onclick="event.stopPropagation(); toggleBiayaItem(this)">
                 </div>
-                <div class="input-biaya-container d-none" id="container_num_PIJB">
+                <div class="input-biaya-container d-none mt-2" id="container_num_PIJB" onclick="event.stopPropagation()">
                   <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white">Rp</span>
-                    <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_PIJB" placeholder="0" oninput="formatBiayaItemInput(this)">
+                    <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_PIJB" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
                   </div>
                 </div>
               </div>
@@ -553,15 +566,19 @@
     hitungTotalBiayaNotaris();
   }
 
-  function clickBiayaCard(chkId) {
+  function clickBiayaCard(chkId, evt) {
+    // Cegah kartu tertutup / ter-uncheck saat user mengklik kolom input nominal, label Rp, atau tombol
+    if (evt && evt.target && evt.target.closest('.input-biaya-container, .input-group, input, button, select, textarea')) {
+      return;
+    }
     let chk = document.getElementById(chkId);
     if (chk) {
       chk.checked = !chk.checked;
-      toggleBiayaItem(chk);
+      toggleBiayaItem(chk, true);
     }
   }
 
-  function toggleBiayaItem(chkElement) {
+  function toggleBiayaItem(chkElement, shouldFocus) {
     if (!chkElement) return;
     let numId = chkElement.getAttribute('data-num-id');
     let container = document.getElementById('container_' + numId);
@@ -571,6 +588,9 @@
     if (chkElement.checked) {
       if (cardParent) cardParent.classList.add('active-biaya');
       if (container) container.classList.remove('d-none');
+      if (shouldFocus && inputNum) {
+        setTimeout(function() { inputNum.focus(); }, 10);
+      }
     } else {
       if (cardParent) cardParent.classList.remove('active-biaya');
       if (container) container.classList.add('d-none');
@@ -600,7 +620,7 @@
           <input class="form-check-input chk-biaya d-none" type="checkbox" id="chk_${idCustom}" data-num-id="num_${idCustom}" checked>
           <div class="input-group input-group-sm">
             <span class="input-group-text bg-white">Rp</span>
-            <input type="text" class="form-control input-biaya-item fw-bold text-primary" id="num_${idCustom}" placeholder="0" oninput="formatBiayaItemInput(this)">
+            <input type="text" inputmode="numeric" class="form-control input-biaya-item fw-bold text-primary" id="num_${idCustom}" placeholder="0" onclick="event.stopPropagation()" onfocus="this.select()" oninput="formatBiayaItemInput(this)">
           </div>
         </div>
       </div>
