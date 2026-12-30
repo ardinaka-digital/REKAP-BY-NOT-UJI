@@ -20,7 +20,7 @@
       <!-- Notaris -->
       <div class="col-12 col-md-4">
         <label class="form-label fw-semibold small mb-1">Pilih Notaris <span class="text-danger">*</span></label>
-        <select class="form-select" id="inputNotaris" required>
+        <select class="form-select" id="inputNotaris" onchange="onChangeNotarisInput(this.value)" required>
           <option value="">-- Pilih Notaris --</option>
           <option value="DEVI ANANJI">DEVI ANANJI, SH, M.Kn</option>
           <option value="DWIE PONNY S">DWIE PONNY SULISTIYAN, SH, M.Kn</option>
@@ -384,12 +384,18 @@
             </label>
           </div>
           <div class="d-none mt-2" id="containerEmailNotaris">
-            <label class="form-label fw-semibold small mb-1">Alamat Email Notaris <span class="text-danger">*</span></label>
+            <label class="form-label fw-semibold small mb-1">Alamat Email Utama Notaris <span class="text-danger">*</span></label>
             <div class="input-group input-group-sm">
-              <span class="input-group-text"><i class="fa-solid fa-envelope text-muted"></i></span>
-              <input type="email" class="form-control" id="inputEmailNotaris" placeholder="contoh: notaris.devi@gmail.com">
+              <span class="input-group-text bg-white"><i class="fa-solid fa-envelope text-muted"></i></span>
+              <input type="email" class="form-control" id="inputEmailNotaris" placeholder="Otomatis terisi untuk Pak Devi / Bu Dwie Ponny...">
+              <button type="button" class="btn btn-outline-primary fw-semibold" onclick="tambahBarisEmailExtra('containerInputExtraEmails', 'Email tambahan / CC...')">
+                <i class="fa-solid fa-plus me-1"></i>Tambah Email
+              </button>
             </div>
-            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Salinan detail transaksi resmi akan terkirim otomatis saat tombol Gass! ditekan.</small>
+            <div id="containerInputExtraEmails"></div>
+            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+              Default: Pak Devi (<code>ananjidevi1@gmail.com</code>), Bu Dwie Ponny (<code>ppatdwieponnys@gmail.com</code>), lainnya kosong. Klik <b>+ Tambah Email</b> untuk menambah penerima CC.
+            </small>
           </div>
         </div>
       </div>
@@ -639,19 +645,39 @@
     }
   }
 
+  function onChangeNotarisInput(namaNotaris) {
+    let chk = document.getElementById('chkKirimEmail');
+    let inputEmail = document.getElementById('inputEmailNotaris');
+    if (!inputEmail) return;
+    let defEm = (typeof getDefaultEmailNotaris === 'function') ? getDefaultEmailNotaris(namaNotaris) : '';
+    if (chk && chk.checked) {
+      inputEmail.value = defEm;
+    } else {
+      inputEmail.setAttribute('data-default-email', defEm);
+    }
+  }
+
   function toggleInputEmailNotaris(chkElement) {
     let container = document.getElementById('containerEmailNotaris');
     let inputEmail = document.getElementById('inputEmailNotaris');
+    let extraBox = document.getElementById('containerInputExtraEmails');
+    let selNotaris = document.getElementById('inputNotaris');
     if (!container || !inputEmail) return;
 
     if (chkElement.checked) {
       container.classList.remove('d-none');
       inputEmail.required = true;
+      let namaNotaris = selNotaris ? selNotaris.value : '';
+      let defEm = (typeof getDefaultEmailNotaris === 'function') ? getDefaultEmailNotaris(namaNotaris) : '';
+      if (!inputEmail.value.trim()) {
+        inputEmail.value = defEm;
+      }
       inputEmail.focus();
     } else {
       container.classList.add('d-none');
       inputEmail.required = false;
       inputEmail.value = '';
+      if (extraBox) extraBox.innerHTML = '';
     }
   }
 
@@ -674,6 +700,8 @@
 
     let isKirimEmail = document.getElementById("chkKirimEmail") ? document.getElementById("chkKirimEmail").checked : false;
     let emailNotaris = isKirimEmail ? (document.getElementById("inputEmailNotaris") ? document.getElementById("inputEmailNotaris").value.trim() : "") : "";
+    let emailTambahan = isKirimEmail && typeof kumpulkanEmailTambahan === 'function' ? kumpulkanEmailTambahan('containerInputExtraEmails') : "";
+    let emailTampilReview = emailNotaris + (emailTambahan ? " (CC: " + emailTambahan + ")" : "");
 
     let checkedItems = [];
     let checkedItemsHTML = "";
@@ -738,7 +766,7 @@
               ${isKirimEmail ? `
               <div class="col-12 border-top pt-2">
                 <span class="text-muted d-block" style="font-size: 0.75rem;">Email Rekap Notaris:</span>
-                <span class="text-primary fw-semibold"><i class="fa-solid fa-paper-plane me-1"></i>${emailNotaris}</span>
+                <span class="text-primary fw-semibold"><i class="fa-solid fa-paper-plane me-1"></i>${escapeHtmlSafe(emailTampilReview)}</span>
               </div>` : ''}
               ${catatanAlko !== '-' ? `
               <div class="col-12 border-top pt-2">
@@ -781,7 +809,8 @@
           catatanAlko: catatanAlko,
           targetSelesai: targetSelesai,
           kirimEmail: isKirimEmail,
-          emailNotaris: emailNotaris
+          emailNotaris: emailNotaris,
+          emailTambahan: emailTambahan
         };
 
         Swal.fire({ 
@@ -813,6 +842,8 @@
 
               let containerEmail = document.getElementById("containerEmailNotaris");
               if (containerEmail) containerEmail.classList.add("d-none");
+              let extraBoxReset = document.getElementById("containerInputExtraEmails");
+              if (extraBoxReset) extraBoxReset.innerHTML = "";
 
               if (typeof muatDataTransaksiServer === 'function') muatDataTransaksiServer();
             } else {

@@ -20,12 +20,52 @@
         <p class="text-muted small mb-0">Input data 1x untuk Register Surat, SPPK, & Surat Order Notaris (.docx Word)</p>
       </div>
     </div>
-    <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-3 py-2 rounded-pill">
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-3 py-2 rounded-pill" id="badgeStatusRegisterOrder">
       <i class="fa-solid fa-link me-1"></i>Auto Register Sheets
     </span>
   </div>
 
   <form id="formOrderNotarisSppk" onsubmit="reviewOrderSebelumSubmit(event)">
+
+    <!-- 0. PILIHAN DOKUMEN & REGISTER OTOMATIS -->
+    <div class="card border border-primary-subtle bg-primary-subtle bg-opacity-25 p-3 mb-3 rounded-3">
+      <div class="row g-3 align-items-center">
+        <div class="col-12 col-lg-7">
+          <label class="form-label fw-bold text-navy small mb-2 d-block">
+            <i class="fa-solid fa-layer-group me-1 text-primary"></i>Pilih Dokumen yang Akan Dibuat:
+          </label>
+          <div class="btn-group w-100 flex-wrap flex-sm-nowrap" role="group" aria-label="Pilihan Dokumen">
+            <input type="radio" class="btn-check" name="orderOpsiDokumen" id="opsiBoth" value="BOTH" checked onchange="updateTampilanOpsiDokumen()">
+            <label class="btn btn-outline-primary btn-sm fw-semibold" for="opsiBoth">
+              <i class="fa-solid fa-copy me-1"></i>Keduanya (SPPK &amp; SRTO)
+            </label>
+
+            <input type="radio" class="btn-check" name="orderOpsiDokumen" id="opsiSppk" value="SPPK_ONLY" onchange="updateTampilanOpsiDokumen()">
+            <label class="btn btn-outline-primary btn-sm fw-semibold" for="opsiSppk">
+              <i class="fa-solid fa-file-signature me-1"></i>SPPK Saja
+            </label>
+
+            <input type="radio" class="btn-check" name="orderOpsiDokumen" id="opsiSrto" value="SRTO_ONLY" onchange="updateTampilanOpsiDokumen()">
+            <label class="btn btn-outline-primary btn-sm fw-semibold" for="opsiSrto">
+              <i class="fa-solid fa-briefcase me-1"></i>Order Notaris (SRTO) Saja
+            </label>
+          </div>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="p-2 px-3 bg-white rounded-3 border">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="chkAutoRegisterSheet" checked onchange="updateTampilanOpsiDokumen()">
+              <label class="form-check-label fw-bold small text-navy" for="chkAutoRegisterSheet">
+                <i class="fa-solid fa-table-list me-1 text-success"></i>Otomatis Register ke Sheets
+              </label>
+            </div>
+            <small class="text-muted d-block mt-1" id="hintAutoRegister" style="font-size:0.72rem;">
+              Nomor agenda &amp; nomor surat otomatis berurutan (akan di-review sebelum simpan).
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
     
     <!-- 1. HEADER & REGISTRASI -->
     <div class="card border-0 bg-light p-3 mb-3 rounded-3">
@@ -103,7 +143,7 @@
     </div>
 
     <!-- 3. DETAIL KREDIT & BIAYA (SPPK) -->
-    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3" id="cardSectionSppk">
       <h6 class="fw-bold text-navy small mb-3"><i class="fa-solid fa-calculator me-2 text-primary"></i>3. Detail Kredit & Biaya (Syarat SPPK)</h6>
       <div class="row g-3">
         <div class="col-12 col-md-6">
@@ -242,7 +282,7 @@
     </div>
 
     <!-- 4. RINCIAN PEKERJAAN ORDER NOTARIS (DINAMIS) -->
-    <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+    <div class="card border-0 bg-light p-3 mb-3 rounded-3" id="cardSectionSrto">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-bold text-navy small mb-0"><i class="fa-solid fa-list-check me-2 text-primary"></i>4. Rincian Pekerjaan Order Notaris (Dinamis)</h6>
         <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold small" onclick="tambahRowPekerjaanNotarisForm()">
@@ -356,8 +396,8 @@
 
     <!-- TOMBOL SUBMIT -->
     <div class="text-end mt-4">
-      <button type="submit" class="btn btn-navy btn-lg w-100 w-md-auto px-5 py-3 rounded-pill fw-bold fs-6 shadow">
-        <i class="fa-solid fa-paper-plane me-2"></i>Review & Register Surat (SPPK & SRTO)
+      <button type="submit" id="btnSubmitOrderNotaris" class="btn btn-navy btn-lg w-100 w-md-auto px-5 py-3 rounded-pill fw-bold fs-6 shadow">
+        <i class="fa-solid fa-magnifying-glass-chart me-2"></i>Review Nomor &amp; Proses (SPPK &amp; SRTO)
       </button>
     </div>
 
@@ -569,50 +609,187 @@
     if (el) el.remove();
   }
 
-  function reviewOrderSebelumSubmit(e) {
-    e.preventDefault();
+  function getSelectedOpsiDokumen() {
+    let checked = document.querySelector('input[name="orderOpsiDokumen"]:checked');
+    return checked ? checked.value : "BOTH";
+  }
 
+  function isAutoRegisterChecked() {
+    let chk = document.getElementById("chkAutoRegisterSheet");
+    return chk ? chk.checked : true;
+  }
+
+  function getLabelOpsiDokumen(opsi) {
+    if (opsi === "SPPK_ONLY") return "SPPK Saja";
+    if (opsi === "SRTO_ONLY") return "Order Notaris (SRTO) Saja";
+    return "Keduanya (SPPK & SRTO)";
+  }
+
+  function updateTampilanOpsiDokumen() {
+    let opsi = getSelectedOpsiDokumen();
+    let autoReg = isAutoRegisterChecked();
+    let secSppk = document.getElementById("cardSectionSppk");
+    let secSrto = document.getElementById("cardSectionSrto");
+    let btn = document.getElementById("btnSubmitOrderNotaris");
+    let hint = document.getElementById("hintAutoRegister");
+    let badge = document.getElementById("badgeStatusRegisterOrder");
+
+    if (secSppk) {
+      secSppk.style.opacity = (opsi === "SRTO_ONLY") ? "0.65" : "1";
+    }
+    if (secSrto) {
+      secSrto.style.opacity = (opsi === "SPPK_ONLY") ? "0.65" : "1";
+    }
+
+    let lblDok = getLabelOpsiDokumen(opsi);
+    if (btn) {
+      btn.innerHTML = autoReg
+        ? '<i class="fa-solid fa-magnifying-glass-chart me-2"></i>Review Nomor &amp; Proses (' + lblDok + ')'
+        : '<i class="fa-solid fa-file-word me-2"></i>Review &amp; Buat Draft Word (' + lblDok + ')';
+    }
+    if (hint) {
+      hint.innerHTML = autoReg
+        ? 'Nomor agenda &amp; nomor surat otomatis berurutan (akan di-review sebelum simpan).'
+        : '<span class="text-warning-emphasis fw-semibold">Mode Draft:</span> Dokumen Word tetap dibuat <b>tanpa</b> menulis ke Google Sheets.';
+    }
+    if (badge) {
+      if (autoReg) {
+        badge.className = "badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-3 py-2 rounded-pill";
+        badge.innerHTML = '<i class="fa-solid fa-link me-1"></i>Auto Register Sheets';
+      } else {
+        badge.className = "badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold px-3 py-2 rounded-pill";
+        badge.innerHTML = '<i class="fa-solid fa-file-pen me-1"></i>Draft (Non-Register)';
+      }
+    }
+  }
+
+  function tampilkanModalReviewOrder(previewData) {
     let selectSkim = document.getElementById("orderSkimKredit").value;
     let skimKredit = selectSkim === "CUSTOM" ? document.getElementById("orderSkimKreditCustom").value.trim() : selectSkim;
-
     let notarisTarget = document.getElementById("orderNotarisTarget").value;
     let namaDebitur = document.getElementById("orderNamaDebitur").value.trim();
     let plafondNum = getUnformattedOrderNumber(document.getElementById("orderPlafondKredit").value);
     let tglPermohonan = document.getElementById("orderTglPermohonan").value;
     let pejabat1 = document.getElementById("orderNamaPejabat1").value.trim();
+    let opsi = getSelectedOpsiDokumen();
+    let autoReg = isAutoRegisterChecked();
+
+    let safeEsc = (typeof escapeHtmlSafe === "function")
+      ? escapeHtmlSafe
+      : function(s) { return String(s || ""); };
+
+    let registerBoxHtml = "";
+    if (autoReg && previewData && previewData.success) {
+      let lastEntryHtml = previewData.lastEntry
+        ? '<div class="small text-muted mb-2">' +
+            '<i class="fa-solid fa-clock-rotate-left me-1"></i>Entri terakhir di Sheet (Baris ' + previewData.lastEntry.row + '): ' +
+            '<b>#' + safeEsc(previewData.lastEntry.agenda) + '</b> — ' + safeEsc(previewData.lastEntry.debitur) +
+            ' <span class="badge bg-secondary-subtle text-dark ms-1">' + safeEsc(previewData.lastEntry.jenis) + '</span>' +
+            '<div class="font-monospace text-dark mt-1" style="font-size:0.74rem;">' + safeEsc(previewData.lastEntry.noSurat) + '</div>' +
+          '</div>'
+        : '<div class="small text-muted mb-2">Belum ada data sebelumnya di Sheet register.</div>';
+
+      let rowsHtml = "";
+      (previewData.items || []).forEach(function(it) {
+        rowsHtml +=
+          '<tr>' +
+            '<td class="fw-bold text-navy">' + safeEsc(it.jenis) + '</td>' +
+            '<td class="text-center">Baris ' + it.row + '</td>' +
+            '<td class="text-center"><span class="badge bg-primary">#' + it.agenda + '</span></td>' +
+            '<td class="font-monospace fw-bold text-success">' + safeEsc(it.noSurat) + '</td>' +
+          '</tr>';
+      });
+
+      registerBoxHtml =
+        '<div class="card border border-success-subtle bg-success-subtle bg-opacity-10 rounded-3 p-3 mb-2 text-start">' +
+          '<div class="fw-bold text-success small mb-2">' +
+            '<i class="fa-solid fa-check-double me-1"></i>Review Nomor Register Otomatis (Berurutan)' +
+          '</div>' +
+          lastEntryHtml +
+          '<div class="table-responsive">' +
+            '<table class="table table-sm table-bordered bg-white mb-1 small">' +
+              '<thead class="table-light"><tr><th>Jenis</th><th class="text-center">Baris</th><th class="text-center">Agenda</th><th>Nomor Surat Otomatis</th></tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+          '<small class="text-muted fst-italic" style="font-size:0.71rem;">Nomor surat diisi otomatis oleh sistem &amp; mengikuti rumus kolom G pada sheet <b>' + safeEsc(previewData.sheetName) + '</b>. Pastikan urutannya sudah sesuai.</small>' +
+        '</div>';
+    } else {
+      registerBoxHtml =
+        '<div class="alert alert-warning py-2 px-3 small mb-2 text-start">' +
+          '<i class="fa-solid fa-triangle-exclamation me-1"></i><b>Mode Non-Register (Draft):</b> Tidak ada baris yang ditulis ke Google Sheets. File Word (.docx) akan memakai nomor <code>DRAFT (NON-REGISTER)</code>.' +
+        '</div>';
+    }
 
     Swal.fire({
-      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Review Isian Registrasi Surat</div>',
-      html: `
-        <div class="text-start fs-6 p-1">
-          <div class="card border-0 bg-light rounded-3 p-3 mb-2 shadow-sm small">
-            <div class="row g-2">
-              <div class="col-6"><span class="text-muted d-block">Skim Kredit:</span><strong class="text-navy">${skimKredit}</strong></div>
-              <div class="col-6 text-end"><span class="text-muted d-block">Notaris Target:</span><strong class="text-primary">${notarisTarget}</strong></div>
-              <div class="col-12 border-top pt-2"><span class="text-muted d-block">Nama Debitur:</span><strong class="text-dark fs-6">${namaDebitur}</strong></div>
-              <div class="col-6 border-top pt-2"><span class="text-muted d-block">Plafond Kredit:</span><strong class="text-success">Rp ${new Intl.NumberFormat('id-ID').format(plafondNum)}</strong></div>
-              <div class="col-6 border-top pt-2 text-end"><span class="text-muted d-block">Tgl Permohonan:</span><strong>${tglPermohonan}</strong></div>
-              <div class="col-12 border-top pt-2"><span class="text-muted d-block">Pejabat Pemimpin:</span><strong>${pejabat1}</strong></div>
-            </div>
-          </div>
-          <p class="small text-muted mb-0 fst-italic">*Surat SPPK & SRTO akan terdaftar otomatis pada sheet "ADVIS SPPK PK ORDER" dan 2 file Word (.docx) akan langsung terunduh.</p>
-        </div>
-      `,
+      title: '<div class="fs-5 fw-bold text-navy"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Review Isian &amp; Nomor Surat</div>',
+      width: '620px',
+      html:
+        '<div class="text-start fs-6 p-1">' +
+          '<div class="card border-0 bg-light rounded-3 p-3 mb-2 shadow-sm small">' +
+            '<div class="row g-2">' +
+              '<div class="col-6"><span class="text-muted d-block">Dokumen Dipilih:</span><strong class="text-primary">' + safeEsc(getLabelOpsiDokumen(opsi)) + '</strong></div>' +
+              '<div class="col-6 text-end"><span class="text-muted d-block">Register Sheets:</span>' +
+                (autoReg ? '<span class="badge bg-success">YA (Otomatis)</span>' : '<span class="badge bg-warning text-dark">TIDAK (Draft)</span>') +
+              '</div>' +
+              '<div class="col-6 border-top pt-2"><span class="text-muted d-block">Skim Kredit:</span><strong class="text-navy">' + safeEsc(skimKredit) + '</strong></div>' +
+              '<div class="col-6 border-top pt-2 text-end"><span class="text-muted d-block">Notaris Target:</span><strong class="text-primary">' + safeEsc(notarisTarget) + '</strong></div>' +
+              '<div class="col-12 border-top pt-2"><span class="text-muted d-block">Nama Debitur:</span><strong class="text-dark fs-6">' + safeEsc(namaDebitur) + '</strong></div>' +
+              '<div class="col-6 border-top pt-2"><span class="text-muted d-block">Plafond Kredit:</span><strong class="text-success">Rp ' + new Intl.NumberFormat('id-ID').format(plafondNum) + '</strong></div>' +
+              '<div class="col-6 border-top pt-2 text-end"><span class="text-muted d-block">Tgl Permohonan:</span><strong>' + safeEsc(tglPermohonan) + '</strong></div>' +
+              '<div class="col-12 border-top pt-2"><span class="text-muted d-block">Pejabat Pemimpin:</span><strong>' + safeEsc(pejabat1) + '</strong></div>' +
+            '</div>' +
+          '</div>' +
+          registerBoxHtml +
+        '</div>',
       showCancelButton: true,
-      confirmButtonText: '<i class="fa-solid fa-fire-flame-curved me-2"></i>Proses & Download Word 🚀',
-      cancelButtonText: 'Batal',
+      confirmButtonText: autoReg
+        ? '<i class="fa-solid fa-fire-flame-curved me-2"></i>Ya, Nomor Benar &amp; Proses!'
+        : '<i class="fa-solid fa-file-word me-2"></i>Buat Draft Word (.docx)',
+      cancelButtonText: 'Batal / Cek Lagi',
       confirmButtonColor: '#10b981',
       cancelButtonColor: '#ef4444'
-    }).then((res) => {
+    }).then(function(res) {
       if (res.isConfirmed) {
         eksekusiSubmitOrderServer();
       }
     });
   }
 
+  function reviewOrderSebelumSubmit(e) {
+    e.preventDefault();
+    let opsi = getSelectedOpsiDokumen();
+    let autoReg = isAutoRegisterChecked();
+
+    if (!autoReg) {
+      tampilkanModalReviewOrder(null);
+      return;
+    }
+
+    Swal.fire({
+      title: 'Mengecek Nomor Urut...',
+      html: '<div class="py-2"><i class="fa-solid fa-spinner fa-spin fa-2x text-primary mb-2"></i><p class="mb-0 text-muted small">Membaca nomor register terakhir di sheet <b>ADVIS SPPK PK ORDER</b>...</p></div>',
+      allowOutsideClick: false,
+      showConfirmButton: false
+    });
+
+    google.script.run
+      .withSuccessHandler(function(previewRes) {
+        if (previewRes && previewRes.success) {
+          tampilkanModalReviewOrder(previewRes);
+        } else {
+          Swal.fire('Gagal Cek Nomor!', previewRes ? previewRes.pesan : 'Tidak dapat membaca nomor register terakhir.', 'error');
+        }
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire('Error Server!', err.message || err.toString(), 'error');
+      })
+      .previewNomorRegisterBerikutnya(opsi);
+  }
+
   function eksekusiSubmitOrderServer() {
     let agunanListObj = [];
-    document.querySelectorAll(".agunan-item-row").forEach(row => {
+    document.querySelectorAll(".agunan-item-row").forEach(function(row) {
       let noCert = row.querySelector(".agunan-sertifikat") ? row.querySelector(".agunan-sertifikat").value.trim() : "";
       let an = row.querySelector(".agunan-atas-nama") ? row.querySelector(".agunan-atas-nama").value.trim() : "";
       let loc = row.querySelector(".agunan-lokasi") ? row.querySelector(".agunan-lokasi").value.trim() : "";
@@ -635,13 +812,13 @@
     });
 
     let pekerjaanNotarisListObj = [];
-    document.querySelectorAll(".pekerjaan-notaris-row").forEach(row => {
+    document.querySelectorAll(".pekerjaan-notaris-row").forEach(function(row) {
       let val = row.querySelector(".pek-notaris-val") ? row.querySelector(".pek-notaris-val").value.trim() : "";
       if (val) pekerjaanNotarisListObj.push(val);
     });
 
     let biayaListObj = [];
-    document.querySelectorAll(".biaya-item-row").forEach(row => {
+    document.querySelectorAll(".biaya-item-row").forEach(function(row) {
       let nm = row.querySelector(".biaya-nama") ? row.querySelector(".biaya-nama").value.trim() : "";
       let nom = row.querySelector(".biaya-nominal") ? getUnformattedOrderNumber(row.querySelector(".biaya-nominal").value) : 0;
       if (nm) {
@@ -651,8 +828,12 @@
 
     let selectSkim = document.getElementById("orderSkimKredit").value;
     let finalSkim = selectSkim === "CUSTOM" ? document.getElementById("orderSkimKreditCustom").value.trim() : selectSkim;
+    let opsiDokumen = getSelectedOpsiDokumen();
+    let autoRegister = isAutoRegisterChecked();
 
     let payload = {
+      opsiDokumen: opsiDokumen,
+      autoRegister: autoRegister,
       skimKredit: finalSkim,
       notarisTarget: document.getElementById("orderNotarisTarget").value,
       alamatNotaris: document.getElementById("orderAlamatNotaris").value.trim(),
@@ -679,8 +860,10 @@
     };
 
     Swal.fire({
-      title: 'Memproses Register & Dokumen...',
-      html: '<div class="py-2"><i class="fa-solid fa-cog fa-spin fa-2x text-primary mb-2"></i><p class="mb-0 text-muted small">Mencatat surat ke Google Sheets & membuat file Word (.docx)...</p></div>',
+      title: autoRegister ? 'Memproses Register & Dokumen...' : 'Membuat Draft Word...',
+      html: '<div class="py-2"><i class="fa-solid fa-cog fa-spin fa-2x text-primary mb-2"></i><p class="mb-0 text-muted small">' +
+        (autoRegister ? 'Mencatat nomor urut ke Google Sheets &amp; membuat file Word (.docx)...' : 'Membuat file draft Word (.docx) tanpa mencatat ke Google Sheets...') +
+        '</p></div>',
       allowOutsideClick: false,
       showConfirmButton: false
     });
@@ -693,31 +876,40 @@
             downloadBase64Word(res.docxSppk.base64, res.docxSppk.filename);
           }
           if (res.docxSrto && res.docxSrto.base64) {
-            setTimeout(() => {
+            setTimeout(function() {
               downloadBase64Word(res.docxSrto.base64, res.docxSrto.filename);
-            }, 1000);
+            }, res.docxSppk ? 1000 : 100);
           }
+
+          let safeEsc = (typeof escapeHtmlSafe === "function")
+            ? escapeHtmlSafe
+            : function(s) { return String(s || ""); };
+
+          let infoTableRows = "";
+          if (res.noSuratSppk) {
+            infoTableRows += '<tr><th class="bg-light">No. Surat SPPK</th><td>: <strong class="text-navy">' + safeEsc(res.noSuratSppk) + '</strong>' + (res.agendaSppk ? ' (Agenda #' + res.agendaSppk + ')' : '') + '</td></tr>';
+          }
+          if (res.noSuratSrto) {
+            infoTableRows += '<tr><th class="bg-light">No. Surat Order</th><td>: <strong class="text-primary">' + safeEsc(res.noSuratSrto) + '</strong>' + (res.agendaSrto ? ' (Agenda #' + res.agendaSrto + ')' : '') + '</td></tr>';
+          }
+
+          let bannerHtml = res.autoRegister
+            ? '<div class="alert alert-success py-2 mb-3 small"><strong><i class="fa-solid fa-circle-check me-1"></i> Register Sheets &amp; Download Sukses!</strong><br>Tercatat berurutan mulai baris <b>' + res.targetRow + '</b> di sheet <b>ADVIS SPPK PK ORDER</b>.</div>'
+            : '<div class="alert alert-warning py-2 mb-3 small"><strong><i class="fa-solid fa-file-word me-1"></i> Draft Word (.docx) Berhasil Diunduh!</strong><br>Tidak ada data yang dicatat ke Google Sheets.</div>';
 
           Swal.fire({
             icon: 'success',
-            title: 'Berhasil Didaftarkan! 🚀',
-            html: `
-              <div class="text-start fs-6 p-2">
-                <div class="alert alert-success py-2 mb-3 small">
-                  <strong><i class="fa-solid fa-circle-check me-1"></i> Register Sheets & Download Sukses!</strong><br>
-                  Tercatat pada baris kosong di sheet <b>ADVIS SPPK PK ORDER</b>.
-                </div>
-                
-                <table class="table table-sm border small mb-3">
-                  <tr><th class="bg-light">No. Surat SPPK</th><td>: <strong class="text-navy">${res.noSuratSppk}</strong> (Agenda #${res.agendaSppk})</td></tr>
-                  <tr><th class="bg-light">No. Surat Order</th><td>: <strong class="text-primary">${res.noSuratSrto}</strong> (Agenda #${res.agendaSrto})</td></tr>
-                </table>
-              </div>
-            `,
+            title: res.autoRegister ? 'Berhasil Didaftarkan!' : 'Draft Siap Diunduh!',
+            html:
+              '<div class="text-start fs-6 p-2">' +
+                bannerHtml +
+                '<table class="table table-sm border small mb-2">' + infoTableRows + '</table>' +
+              '</div>',
             confirmButtonColor: '#1F3864'
           });
 
           document.getElementById("formOrderNotarisSppk").reset();
+          updateTampilanOpsiDokumen();
         } else {
           Swal.fire('Gagal!', res ? res.pesan : 'Terjadi kesalahan sistem.', 'error');
         }

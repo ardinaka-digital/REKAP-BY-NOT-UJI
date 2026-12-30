@@ -16,6 +16,63 @@ const ID_SPREADSHEET_USER = "1W1-NRQdacfBkkXUjxsO3BK286MDz7HNJD0JDgOegRDs";
 // 3. Daftar Tab Notaris Resmi
 const NOTARIS_LIST = ["DEVI ANANJI", "DWIE PONNY S", "JULI CRISTIE"];
 
+// 3b. Email Default Notaris (Kosong untuk notaris yang belum didaftarkan)
+const DEFAULT_NOTARIS_EMAILS = {
+  "DEVI ANANJI": "ananjidevi1@gmail.com",
+  "DWIE PONNY S": "ppatdwieponnys@gmail.com",
+  "JULI CRISTIE": ""
+};
+
+function getDefaultEmailNotarisServer(namaNotaris) {
+  var key = (namaNotaris || "").toString().trim().toUpperCase();
+  if (DEFAULT_NOTARIS_EMAILS[key]) return DEFAULT_NOTARIS_EMAILS[key];
+  if (key.indexOf("DEVI ANANJI") !== -1) return DEFAULT_NOTARIS_EMAILS["DEVI ANANJI"];
+  if (key.indexOf("DWIE PONNY") !== -1) return DEFAULT_NOTARIS_EMAILS["DWIE PONNY S"];
+  return "";
+}
+
+function parseDaftarEmailServer(rawStr) {
+  if (!rawStr) return [];
+  var arr = rawStr.toString().split(/[,;\n]+/);
+  var hasil = [];
+  var seen = {};
+  var re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  for (var i = 0; i < arr.length; i++) {
+    var em = arr[i].trim();
+    if (!em) continue;
+    var low = em.toLowerCase();
+    if (re.test(em) && !seen[low]) {
+      seen[low] = true;
+      hasil.push(em);
+    }
+  }
+  return hasil;
+}
+
+function susunOpsiPenerimaEmail(emailUtamaRaw, emailTambahanRaw, namaNotaris) {
+  var utamaList = parseDaftarEmailServer(emailUtamaRaw);
+  if (utamaList.length === 0 && namaNotaris) {
+    var defEm = getDefaultEmailNotarisServer(namaNotaris);
+    if (defEm) utamaList.push(defEm);
+  }
+  var ccRawList = parseDaftarEmailServer(emailTambahanRaw);
+  var seenTo = {};
+  for (var i = 0; i < utamaList.length; i++) {
+    seenTo[utamaList[i].toLowerCase()] = true;
+  }
+  var ccFinal = [];
+  for (var j = 0; j < ccRawList.length; j++) {
+    if (!seenTo[ccRawList[j].toLowerCase()]) {
+      ccFinal.push(ccRawList[j]);
+    }
+  }
+  return {
+    to: utamaList.join(","),
+    cc: ccFinal.join(","),
+    allLabel: utamaList.concat(ccFinal).join(", ")
+  };
+}
+
 // 4. PIN Default Konfirmasi Pelimpahan (Bisa di-override dari PropertiesService)
 function getAppPin() {
   var props = PropertiesService.getScriptProperties();
@@ -417,10 +474,15 @@ function simpanTransaksiBaru(form, userEmail) {
     SpreadsheetApp.flush();
 
     var statusEmailInfo = "";
-    if (form.kirimEmail && form.emailNotaris) {
+    if (form.kirimEmail) {
       try {
-        kirimEmailRekapNotaris(form, userEmail);
-        statusEmailInfo = " & Email rekap berhasil terkirim ke " + form.emailNotaris;
+        var penerimaInfo = susunOpsiPenerimaEmail(form.emailNotaris, form.emailTambahan || form.cc || "", form.notaris);
+        if (penerimaInfo.to) {
+          kirimEmailRekapNotaris(form, userEmail);
+          statusEmailInfo = " & Email rekap berhasil terkirim ke " + penerimaInfo.allLabel;
+        } else {
+          statusEmailInfo = " (Catatan: Transaksi tersimpan, alamat email tujuan kosong)";
+        }
       } catch (errEmail) {
         statusEmailInfo = " (Catatan: Transaksi tersimpan, namun email gagal terkirim: " + errEmail.toString() + ")";
       }
@@ -555,13 +617,18 @@ function simpanEditFull(payload, userEmail) {
     SpreadsheetApp.flush();
 
     var statusEmailInfo = "";
-    if (payload.kirimEmail && payload.emailNotaris) {
+    if (payload.kirimEmail) {
       try {
         payload.notaris = parsed.sheetName;
         payload.nominal = nominalBaru;
         payload.plafon = plafonBaru;
-        kirimEmailRekapNotaris(payload, userEmail);
-        statusEmailInfo = " & Email update terkirim ke " + payload.emailNotaris;
+        var penerimaUpd = susunOpsiPenerimaEmail(payload.emailNotaris, payload.emailTambahan || payload.cc || "", parsed.sheetName);
+        if (penerimaUpd.to) {
+          kirimEmailRekapNotaris(payload, userEmail);
+          statusEmailInfo = " & Email update terkirim ke " + penerimaUpd.allLabel;
+        } else {
+          statusEmailInfo = " (Catatan: Update tersimpan, alamat email tujuan kosong)";
+        }
       } catch (e) {
         statusEmailInfo = " (Email gagal terkirim: " + e.toString() + ")";
       }
@@ -630,11 +697,15 @@ function kirimEmailRekapNotaris(form, userEmail) {
       '</div>' +
     '</div>';
 
-  MailApp.sendEmail({
-    to: form.emailNotaris,
+  var penerima = susunOpsiPenerimaEmail(form.emailNotaris, form.emailTambahan || form.cc || "", form.notaris);
+  if (!penerima.to) throw new Error("Alamat email tujuan tidak valid atau kosong.");
+  var mailOpts = {
+    to: penerima.to,
     subject: subject,
     htmlBody: htmlBody
-  });
+  };
+  if (penerima.cc) mailOpts.cc = penerima.cc;
+  MailApp.sendEmail(mailOpts);
 }
 
 function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
@@ -681,11 +752,15 @@ function kirimEmailTransaksikanNotaris(item, payload, userEmail) {
       '</div>' +
     '</div>';
 
-  MailApp.sendEmail({
-    to: payload.emailNotaris,
+  var penerimaTrx = susunOpsiPenerimaEmail(payload.emailNotaris, payload.emailTambahan || payload.cc || "", item.sheetName);
+  if (!penerimaTrx.to) throw new Error("Alamat email tujuan tidak valid atau kosong.");
+  var mailOptsTrx = {
+    to: penerimaTrx.to,
     subject: subject,
     htmlBody: htmlBody
-  });
+  };
+  if (penerimaTrx.cc) mailOptsTrx.cc = penerimaTrx.cc;
+  MailApp.sendEmail(mailOptsTrx);
 }
 
 // ==========================================
@@ -793,26 +868,32 @@ function prosesTransaksikanDana(payload, userEmail) {
     SpreadsheetApp.flush();
 
     var statusEmailInfo = "";
-    if (payload.kirimEmail && payload.emailNotaris) {
+    if (payload.kirimEmail) {
       try {
-        var itemData = {
-          namaDebitur: namaDebitur,
-          sheetName: parsed.sheetName,
-          nominalTotal: nominalTotalBaru
-        };
-        var uraianEmail = (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama;
-        if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
-          uraianEmail += (uraianEmail ? " | Note: " : "Note: ") + payload.catatanTambahan.trim();
+        var penerimaPel = susunOpsiPenerimaEmail(payload.emailNotaris, payload.emailTambahan || payload.cc || "", parsed.sheetName);
+        if (penerimaPel.to) {
+          var itemData = {
+            namaDebitur: namaDebitur,
+            sheetName: parsed.sheetName,
+            nominalTotal: nominalTotalBaru
+          };
+          var uraianEmail = (isRevisiAktif && payload.uraianBiayaBaru) ? payload.uraianBiayaBaru : uraianLama;
+          if (payload.catatanTambahan && payload.catatanTambahan.trim() !== "") {
+            uraianEmail += (uraianEmail ? " | Note: " : "Note: ") + payload.catatanTambahan.trim();
+          }
+          var payloadEmail = {
+            nominalTransaksikan: nominalInputBaru,
+            uraianBiayaBaru: uraianEmail,
+            emailNotaris: payload.emailNotaris,
+            emailTambahan: payload.emailTambahan || payload.cc || "",
+            sisaCustom: sisaSisa,
+            tglPelimpahanCustom: tglSekarangStr
+          };
+          kirimEmailTransaksikanNotaris(itemData, payloadEmail, userEmail);
+          statusEmailInfo = " & Email pelimpahan terkirim ke " + penerimaPel.allLabel;
+        } else {
+          statusEmailInfo = " (Pelimpahan berhasil, alamat email tujuan kosong)";
         }
-        var payloadEmail = {
-          nominalTransaksikan: nominalInputBaru,
-          uraianBiayaBaru: uraianEmail,
-          emailNotaris: payload.emailNotaris,
-          sisaCustom: sisaSisa,
-          tglPelimpahanCustom: tglSekarangStr
-        };
-        kirimEmailTransaksikanNotaris(itemData, payloadEmail, userEmail);
-        statusEmailInfo = " & Email pelimpahan terkirim ke " + payload.emailNotaris;
       } catch (errEmail) {
         statusEmailInfo = " (Pelimpahan berhasil, namun email gagal terkirim: " + errEmail.toString() + ")";
       }
@@ -950,7 +1031,7 @@ function getRiwayatPelimpahanList(id) {
   }
 }
 
-function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, userEmail) {
+function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, userEmail, emailTambahan) {
   try {
     var parsed = parseRowIdSafe(id);
     if (!parsed) return { success: false, pesan: "ID transaksi tidak valid!" };
@@ -987,10 +1068,12 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
         nominalTotal: nominalTotal
       };
 
+      var penerimaResendPel = susunOpsiPenerimaEmail(emailNotaris, emailTambahan || "", parsed.sheetName);
       var payload = {
         nominalTransaksikan: nominalPelimpahanSelected,
         uraianBiayaBaru: row[3] ? row[3].toString().trim() : "",
         emailNotaris: emailNotaris,
+        emailTambahan: emailTambahan || "",
         sisaCustom: sisaPelimpahan,
         tglPelimpahanCustom: tglPelimpahanSelected
       };
@@ -998,7 +1081,7 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
       kirimEmailTransaksikanNotaris(itemData, payload, userEmail);
       return {
         success: true,
-        pesan: "Email Pelimpahan Tanggal " + tglPelimpahanSelected + " (" + namaDebitur + ") berhasil terkirim ke " + emailNotaris + "!"
+        pesan: "Email Pelimpahan Tanggal " + tglPelimpahanSelected + " (" + namaDebitur + ") berhasil terkirim ke " + penerimaResendPel.allLabel + "!"
       };
     } else {
       var formObj = {
@@ -1010,10 +1093,12 @@ function kirimUlangEmailProses(id, jenisEmail, emailNotaris, selectedLogText, us
         catatanAlko: row[6] ? row[6].toString().trim() : "-",
         skimKredit: row[10] ? row[10].toString().trim() : "-",
         plafon: parseNominalAman(row[11]),
-        emailNotaris: emailNotaris
+        emailNotaris: emailNotaris,
+        emailTambahan: emailTambahan || ""
       };
+      var penerimaResendRek = susunOpsiPenerimaEmail(emailNotaris, emailTambahan || "", parsed.sheetName);
       kirimEmailRekapNotaris(formObj, userEmail);
-      return { success: true, pesan: "Email Rekap Akad Baru (" + namaDebitur + ") berhasil dikirim ulang ke " + emailNotaris + "!" };
+      return { success: true, pesan: "Email Rekap Akad Baru (" + namaDebitur + ") berhasil dikirim ulang ke " + penerimaResendRek.allLabel + "!" };
     }
   } catch (err) {
     return { success: false, pesan: "Gagal kirim ulang email: " + err.toString() };

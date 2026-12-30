@@ -819,7 +819,15 @@
               '<input class="form-check-input" type="checkbox" id="swalEditChkEmail" onchange="document.getElementById(\'swalEditContainerEmail\').classList.toggle(\'d-none\', !this.checked)">' +
               '<label class="form-check-label fw-bold small text-navy" for="swalEditChkEmail"><i class="fa-solid fa-paper-plane me-1 text-primary"></i>Kirim Notifikasi Update ke Email Notaris</label>' +
             '</div>' +
-            '<div id="swalEditContainerEmail" class="d-none mt-2"><input id="swalEditEmailNotaris" type="email" class="form-control form-control-sm" placeholder="Contoh: notaris@gmail.com"></div>' +
+            '<div id="swalEditContainerEmail" class="d-none mt-2">' +
+              '<div class="input-group input-group-sm">' +
+                '<span class="input-group-text bg-white"><i class="fa-solid fa-envelope text-muted"></i></span>' +
+                '<input id="swalEditEmailNotaris" type="email" class="form-control" value="' + escapeHtmlSafe(getDefaultEmailNotaris(item.sheetName)) + '" placeholder="Isi email utama notaris...">' +
+                '<button type="button" class="btn btn-outline-primary fw-semibold" onclick="tambahBarisEmailExtra(\'swalEditExtraEmails\', \'Email tambahan / CC...\')"><i class="fa-solid fa-plus me-1"></i>Tambah</button>' +
+              '</div>' +
+              '<div id="swalEditExtraEmails"></div>' +
+              '<small class="text-muted d-block mt-1" style="font-size:0.68rem;">Email default terisi otomatis untuk Pak Devi &amp; Bu Dwie Ponny. Klik <b>+ Tambah</b> untuk kirim CC ke email lain.</small>' +
+            '</div>' +
           '</div>' +
         '</div>',
       showCancelButton: true,
@@ -831,6 +839,11 @@
       preConfirm: function() {
         let isKirimEmail = document.getElementById('swalEditChkEmail') ? document.getElementById('swalEditChkEmail').checked : false;
         let emailNotaris = isKirimEmail ? (document.getElementById('swalEditEmailNotaris') ? document.getElementById('swalEditEmailNotaris').value.trim() : '') : '';
+        let emailTambahan = isKirimEmail ? kumpulkanEmailTambahan('swalEditExtraEmails') : '';
+        if (isKirimEmail && !emailNotaris && !emailTambahan) {
+          Swal.showValidationMessage('Alamat email utama atau tambahan wajib diisi jika notifikasi email aktif!');
+          return false;
+        }
         let nomBaru = getUnformattedNumber(document.getElementById('swalEditNominal').value);
         if (nomBaru < item.nominalDitransaksikan) {
           Swal.showValidationMessage('Total Biaya tidak boleh lebih kecil dari saldo terbayar (' + formatRupiah(item.nominalDitransaksikan) + ')!');
@@ -847,7 +860,9 @@
           catatanAlko: document.getElementById('swalEditCatatan').value,
           statusPenampungan: document.getElementById('swalEditStatus').value,
           kirimEmail: isKirimEmail,
-          emailNotaris: emailNotaris
+          emailNotaris: emailNotaris,
+          emailTambahan: emailTambahan,
+          emailTambahan: emailTambahan
         };
       }
     }).then(function(res) {
@@ -1016,7 +1031,15 @@
               '<input class="form-check-input" type="checkbox" id="swalTrxChkEmail" onchange="document.getElementById(\'swalTrxContainerEmail\').classList.toggle(\'d-none\', !this.checked)">' +
               '<label class="form-check-label fw-bold small text-navy" for="swalTrxChkEmail"><i class="fa-solid fa-paper-plane me-1 text-primary"></i>Kirim Notifikasi Pelimpahan Dana ke Email Notaris</label>' +
             '</div>' +
-            '<div id="swalTrxContainerEmail" class="d-none mt-2"><input id="swalTrxEmailNotaris" type="email" class="form-control form-control-sm" placeholder="Contoh: notaris@gmail.com"></div>' +
+            '<div id="swalTrxContainerEmail" class="d-none mt-2">' +
+              '<div class="input-group input-group-sm">' +
+                '<span class="input-group-text bg-white"><i class="fa-solid fa-envelope text-muted"></i></span>' +
+                '<input id="swalTrxEmailNotaris" type="email" class="form-control" value="' + escapeHtmlSafe(getDefaultEmailNotaris(item.sheetName)) + '" placeholder="Isi email utama notaris...">' +
+                '<button type="button" class="btn btn-outline-primary fw-semibold" onclick="tambahBarisEmailExtra(\'swalTrxExtraEmails\', \'Email tambahan / CC...\')"><i class="fa-solid fa-plus me-1"></i>Tambah</button>' +
+              '</div>' +
+              '<div id="swalTrxExtraEmails"></div>' +
+              '<small class="text-muted d-block mt-1" style="font-size:0.68rem;">Email default terisi otomatis sesuai notaris. Klik <b>+ Tambah</b> jika ingin menambahkan email CC/penerima lain.</small>' +
+            '</div>' +
           '</div>' +
         '</div>',
       showCancelButton: true,
@@ -1025,6 +1048,11 @@
       preConfirm: function() {
         let isKirimEmail = document.getElementById('swalTrxChkEmail') ? document.getElementById('swalTrxChkEmail').checked : false;
         let emailNotaris = isKirimEmail ? (document.getElementById('swalTrxEmailNotaris') ? document.getElementById('swalTrxEmailNotaris').value.trim() : '') : '';
+        let emailTambahan = isKirimEmail ? kumpulkanEmailTambahan('swalTrxExtraEmails') : '';
+        if (isKirimEmail && !emailNotaris && !emailTambahan) {
+          Swal.showValidationMessage('Alamat email utama atau tambahan wajib diisi jika notifikasi email aktif!');
+          return false;
+        }
         let pin = document.getElementById('swalTrxPIN').value;
         let noteTambahan = document.getElementById('swalTrxNoteTambahan') ? document.getElementById('swalTrxNoteTambahan').value.trim() : '';
         let nominalInput = getUnformattedNumber(document.getElementById('swalTrxNominal').value);
@@ -1509,7 +1537,15 @@
               '<p class="small text-muted mb-2">Pilih jenis email dan riwayat tanggal transaksi untuk <b>' + escapeHtmlSafe(item.namaDebitur) + '</b>:</p>' +
               '<div class="mb-3"><label class="fw-bold small mb-1">Jenis Email:</label><select id="swalJenisEmail" class="form-select fw-bold text-navy" onchange="toggleBoxPilihanTanggal(this.value)"><option value="pelimpahan" selected>Notifikasi Pelimpahan Dana</option><option value="rekap">Rekap Transaksi Akad Baru</option></select></div>' +
               '<div class="mb-3" id="boxPilihanTanggalTrx"><label class="fw-bold small mb-1">Pilih Riwayat Tanggal Transaksi:</label><select id="swalLogTanggalTrx" class="form-select small text-dark">' + optionsHtml + '</select></div>' +
-              '<div class="mb-3"><label class="fw-bold small mb-1">Email Notaris Target:</label><input id="swalEmailResend" type="email" class="form-control" placeholder="contoh: notaris@gmail.com"></div>' +
+              '<div class="mb-2"><label class="fw-bold small mb-1">Email Notaris Target:</label>' +
+                '<div class="input-group input-group-sm">' +
+                  '<span class="input-group-text bg-white"><i class="fa-solid fa-envelope text-muted"></i></span>' +
+                  '<input id="swalEmailResend" type="email" class="form-control" value="' + escapeHtmlSafe(getDefaultEmailNotaris(item.sheetName)) + '" placeholder="Isi email utama notaris...">' +
+                  '<button type="button" class="btn btn-outline-primary fw-semibold" onclick="tambahBarisEmailExtra(\'swalResendExtraEmails\', \'Email tambahan / CC...\')"><i class="fa-solid fa-plus me-1"></i>Tambah</button>' +
+                '</div>' +
+                '<div id="swalResendExtraEmails"></div>' +
+                '<small class="text-muted d-block mt-1" style="font-size:0.68rem;">Email default otomatis terisi untuk Pak Devi &amp; Bu Dwie Ponny. Klik <b>+ Tambah</b> untuk CC.</small>' +
+              '</div>' +
             '</div>',
           showCancelButton: true,
           confirmButtonText: 'Kirim Ulang',
@@ -1519,11 +1555,12 @@
             let jenis = document.getElementById('swalJenisEmail').value;
             let selectedLog = document.getElementById('swalLogTanggalTrx') ? document.getElementById('swalLogTanggalTrx').value : '';
             let email = document.getElementById('swalEmailResend').value.trim();
-            if (!email) {
-              Swal.showValidationMessage('Alamat email wajib diisi!');
+            let emailTambahan = kumpulkanEmailTambahan('swalResendExtraEmails');
+            if (!email && !emailTambahan) {
+              Swal.showValidationMessage('Alamat email utama atau tambahan wajib diisi!');
               return false;
             }
-            return { jenis: jenis, selectedLog: selectedLog, email: email };
+            return { jenis: jenis, selectedLog: selectedLog, email: email, emailTambahan: emailTambahan };
           }
         }).then(function(res) {
           if (res.isConfirmed && res.value) {
@@ -1539,7 +1576,7 @@
               .withFailureHandler(function(err) {
                 Swal.fire('Error Server!', err.message || err.toString(), 'error');
               })
-              .kirimUlangEmailProses(id, res.value.jenis, res.value.email, res.value.selectedLog, userSessionGlobal ? userSessionGlobal.username : 'User');
+              .kirimUlangEmailProses(id, res.value.jenis, res.value.email, res.value.selectedLog, userSessionGlobal ? userSessionGlobal.username : 'User', res.value.emailTambahan || '');
           }
         });
       })

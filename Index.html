@@ -478,6 +478,64 @@
       window.scrollTo(0, 0);
     }
 
+    // Default Email Notaris & Helper Multi-Penerima (CC)
+    const DEFAULT_NOTARIS_EMAILS = {
+      "DEVI ANANJI": "ananjidevi1@gmail.com",
+      "DWIE PONNY S": "ppatdwieponnys@gmail.com",
+      "JULI CRISTIE": ""
+    };
+
+    function getDefaultEmailNotaris(namaNotaris) {
+      let key = (namaNotaris || "").toString().trim().toUpperCase();
+      if (DEFAULT_NOTARIS_EMAILS[key]) return DEFAULT_NOTARIS_EMAILS[key];
+      if (key.indexOf("DEVI ANANJI") !== -1) return DEFAULT_NOTARIS_EMAILS["DEVI ANANJI"];
+      if (key.indexOf("DWIE PONNY") !== -1) return DEFAULT_NOTARIS_EMAILS["DWIE PONNY S"];
+      return "";
+    }
+
+    function parseDaftarEmailClient(rawStr) {
+      if (!rawStr) return [];
+      let parts = rawStr.toString().split(/[,;\n]+/);
+      let out = [];
+      let seen = {};
+      let re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      for (let i = 0; i < parts.length; i++) {
+        let em = parts[i].trim();
+        if (!em) continue;
+        let low = em.toLowerCase();
+        if (re.test(em) && !seen[low]) {
+          seen[low] = true;
+          out.push(em);
+        }
+      }
+      return out;
+    }
+
+    function tambahBarisEmailExtra(containerId, placeholderText) {
+      let box = document.getElementById(containerId);
+      if (!box) return;
+      let row = document.createElement('div');
+      row.className = 'input-group input-group-sm mt-1 extra-email-row';
+      row.innerHTML =
+        '<span class="input-group-text bg-white text-muted"><i class="fa-solid fa-user-plus"></i></span>' +
+        '<input type="email" class="form-control extra-email-input" placeholder="' + escapeHtmlSafe(placeholderText || 'Email tambahan / CC...') + '">' +
+        '<button type="button" class="btn btn-outline-danger" onclick="this.parentElement.remove()" title="Hapus Email"><i class="fa-solid fa-xmark"></i></button>';
+      box.appendChild(row);
+      let inp = row.querySelector('input');
+      if (inp) inp.focus();
+    }
+
+    function kumpulkanEmailTambahan(containerId) {
+      let box = document.getElementById(containerId);
+      if (!box) return "";
+      let list = [];
+      box.querySelectorAll('.extra-email-input').forEach(function(el) {
+        let v = (el.value || "").trim();
+        if (v) list.push(v);
+      });
+      return parseDaftarEmailClient(list.join(',')).join(', ');
+    }
+
     function bukaTabHalaman(pageId) {
       window.scrollTo(0, 0);
       document.querySelectorAll('.page-section').forEach(function(el) { el.classList.remove('active'); });

@@ -1,6 +1,11 @@
 // ==========================================
-// FILE: OrderNotaris.gs
-// FITUR: REGISTER SURAT & GENERATOR WORD (.DOCX) SPPK / SRTO
+// FILE: OrderNotaris.gs (UPGRADED)
+// FITUR:
+// 1. Pilihan Output Dokumen: Keduanya (SPPK & SRTO), SPPK Saja, atau SRTO Saja
+// 2. Opsi Otomatis Register ke Google Sheets (Centang / Non-Register Draft)
+// 3. Safe Sequential Row & Agenda Finder (Tidak Tertipu Rumus Kosong di Kolom G)
+// 4. Preview / Review Nomor Surat Otomatis Berurutan Sebelum Simpan
+// 5. Proteksi Rumus Kolom G pada Sheet "ADVIS SPPK PK ORDER"
 // ==========================================
 
 const ID_SPREADSHEET_REGISTER = "12L1XhS0RoEUlVCAfH5BPTdWkw3ZeNAfDLagKcWg4ALM";
@@ -21,7 +26,7 @@ function terbilangAngka(nominal) {
   var bilangan = Math.floor(Math.abs(nominal));
   var angka = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
   var hasil = "";
-  
+
   if (bilangan < 12) {
     hasil = " " + angka[bilangan];
   } else if (bilangan < 20) {
@@ -39,14 +44,14 @@ function terbilangAngka(nominal) {
   } else if (bilangan < 1000000000) {
     hasil = terbilangAngka(Math.floor(bilangan / 1000000)) + " Juta" + terbilangAngka(Math.floor(bilangan % 1000000));
   } else if (bilangan < 1000000000000) {
-    hasil = terbilangAngka(Math.floor(bilangan / 1000000000)) + " Milyar" + terbilangAngka(Math.floor(bilangan % 1000000000));
+    hasil = terbilangAngka(Math.floor(bilangan / 1000000000)) + " Miliar" + terbilangAngka(Math.floor(bilangan % 1000000000));
   }
-  return hasil.trim();
+  return hasil.replace(/\s+/g, " ").trim();
 }
 
 function terbilangRupiah(nominal) {
   if (!nominal || isNaN(nominal) || nominal === 0) return "Nol Rupiah";
-  return (terbilangAngka(nominal) + " Rupiah").replace(/\s+/g, ' ');
+  return (terbilangAngka(nominal) + " Rupiah").replace(/\s+/g, " ").trim();
 }
 
 function formatTanggalIndo(dateInput) {
@@ -62,68 +67,216 @@ function formatRupiahGs(nominal) {
   return "Rp " + num.toLocaleString("id-ID");
 }
 
-function processRegisterSuratSpkOrder(payload) {
+function normalizeOpsiDokumen(opsi) {
+  var v = (opsi || "BOTH").toString().trim().toUpperCase();
+  if (v === "SPPK_ONLY" || v === "SPPK") return "SPPK_ONLY";
+  if (v === "SRTO_ONLY" || v === "SRTO" || v === "ORDER_ONLY") return "SRTO_ONLY";
+  return "BOTH";
+}
+
+function parseAgendaNumberSafe(val) {
+  if (val === null || val === undefined || val === "") return 0;
+  if (typeof val === "number" && isFinite(val)) return Math.floor(val);
+  var digits = val.toString().replace(/[^\d]/g, "");
+  return digits ? parseInt(digits, 10) : 0;
+}
+
+/**
+ * Mencari baris data terakhir yang benar-benar terisi (cek Kolom A, B, C, E, F)
+ * agar tidak tertipu oleh baris kosong yang sudah memiliki rumus template di Kolom G
+ * (misal: "065//BTM/ALK/" atau "0-62//BTM/ALK/").
+ */
+function findNextRegisterRowAndAgenda(sheet) {
+  var lastRowSheet = sheet.getLastRow();
+  if (lastRowSheet < 2) {
+    return {
+      targetRow: 2,
+      lastAgendaNum: 0,
+      lastEntry: null
+    };
+  }
+
+  var numRows = lastRowSheet - 1;
+  var values = sheet.getRange(2, 1, numRows, 7).getValues();
+  var displays = sheet.getRange(2, 1, numRows, 7).getDisplayValues();
+
+  var lastFilledIdx = -1;
+  var maxAgendaNum = 0;
+  var lastEntry = null;
+
+  for (var i = 0; i < numRows; i++) {
+    var colA = values[i][0]; // Tanggal
+    var colB = values[i][1]; // Notaris
+    var colC = values[i][2]; // Jenis Surat
+    var colE = values[i][4]; // Nama Debitur
+    var colF = values[i][5]; // Nomor Agenda
+
+    var hasData = (
+      (colA !== "" && colA !== null) ||
+      (colB !== "" && colB !== null && colB.toString().trim() !== "") ||
+      (colC !== "" && colC !== null && colC.toString().trim() !== "") ||
+      (colE !== "" && colE !== null && colE.toString().trim() !== "") ||
+      (colF !== "" && colF !== null && colF.toString().trim() !== "")
+    );
+
+    if (hasData) {
+      lastFilledIdx = i;
+      var agNum = parseAgendaNumberSafe(colF);
+      if (agNum > maxAgendaNum) {
+        maxAgendaNum = agNum;
+      }
+      lastEntry = {
+        row: i + 2,
+        tanggal: (displays[i][0] || "-").toString().trim(),
+        notaris: (displays[i][1] || "-").toString().trim(),
+        jenis: (displays[i][2] || "-").toString().trim(),
+        skim: (displays[i][3] || "-").toString().trim(),
+        debitur: (displays[i][4] || "-").toString().trim(),
+        agenda: agNum || (displays[i][5] || "-").toString().trim(),
+        noSurat: (displays[i][6] || "-").toString().trim()
+      };
+    }
+  }
+
+  var targetRow = lastFilledIdx === -1 ? 2 : (lastFilledIdx + 3);
+  return {
+    targetRow: targetRow,
+    lastAgendaNum: maxAgendaNum,
+    lastEntry: lastEntry
+  };
+}
+
+function buildPlannedRegisterItems(info, opsiDokumen) {
+  var opsi = normalizeOpsiDokumen(opsiDokumen);
+  var nextAg = (info.lastAgendaNum || 0) + 1;
+  var curRow = info.targetRow;
+  var items = [];
+
+  if (opsi === "BOTH" || opsi === "SPPK_ONLY") {
+    items.push({
+      jenis: "SPPK",
+      label: "Surat Penawaran Putusan Kredit (SPPK)",
+      agenda: nextAg,
+      row: curRow,
+      noSurat: "065/" + nextAg + "/BTM/ALK/SPPK"
+    });
+    nextAg++;
+    curRow++;
+  }
+
+  if (opsi === "BOTH" || opsi === "SRTO_ONLY") {
+    items.push({
+      jenis: "SRTO",
+      label: "Surat Order Notaris / PPAT (SRTO)",
+      agenda: nextAg,
+      row: curRow,
+      noSurat: "065/" + nextAg + "/BTM/ALK/SRTO"
+    });
+    nextAg++;
+    curRow++;
+  }
+
+  return items;
+}
+
+/**
+ * Dipanggil dari frontend untuk menampilkan REVIEW nomor urut otomatis sebelum menulis ke Sheet.
+ */
+function previewNomorRegisterBerikutnya(opsiDokumen) {
+  try {
+    var opsi = normalizeOpsiDokumen(opsiDokumen);
+    var ss = SpreadsheetApp.openById(ID_SPREADSHEET_REGISTER);
+    var sheet = ss.getSheetByName(SHEET_REGISTER_NAME);
+    if (!sheet) {
+      return { success: false, pesan: "Sheet '" + SHEET_REGISTER_NAME + "' tidak ditemukan!" };
+    }
+
+    var info = findNextRegisterRowAndAgenda(sheet);
+    var planned = buildPlannedRegisterItems(info, opsi);
+
+    return {
+      success: true,
+      sheetName: SHEET_REGISTER_NAME,
+      opsiDokumen: opsi,
+      targetRow: info.targetRow,
+      lastAgendaNum: info.lastAgendaNum,
+      lastEntry: info.lastEntry,
+      items: planned
+    };
+  } catch (err) {
+    return { success: false, pesan: "Gagal membaca nomor urut terakhir: " + err.toString() };
+  }
+}
+
+function processRegisterSuratSpkOrder(payload, opsiDokumen) {
   var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(15000);
+    var opsi = normalizeOpsiDokumen(opsiDokumen);
     var ss = SpreadsheetApp.openById(ID_SPREADSHEET_REGISTER);
     var sheet = ss.getSheetByName(SHEET_REGISTER_NAME);
     if (!sheet) return { success: false, pesan: "Sheet '" + SHEET_REGISTER_NAME + "' tidak ditemukan!" };
 
-    var lastRow = sheet.getLastRow();
-    var targetRow = Math.max(lastRow + 1, 2);
+    var info = findNextRegisterRowAndAgenda(sheet);
+    var planned = buildPlannedRegisterItems(info, opsi);
+    var tglHariIni = new Date();
 
-    // Ambil nomor agenda terakhir dari kolom F
-    var lastAgendaNum = 0;
-    if (lastRow >= 2) {
-      var colFData = sheet.getRange(2, 6, lastRow - 1, 1).getValues();
-      for (var k = colFData.length - 1; k >= 0; k--) {
-        var numVal = colFData[k][0];
-        if (numVal !== "" && numVal !== null && !isNaN(numVal)) {
-          lastAgendaNum = parseInt(numVal, 10);
-          break;
-        }
+    var result = {
+      success: true,
+      targetRow: info.targetRow,
+      opsiDokumen: opsi,
+      agendaSppk: null,
+      agendaSrto: null,
+      noSuratSppk: "",
+      noSuratSrto: "",
+      registeredItems: []
+    };
+
+    for (var i = 0; i < planned.length; i++) {
+      var p = planned[i];
+      var notarisCol = (p.jenis === "SRTO") ? (payload.notarisTarget || "-") : "";
+
+      // Tulis HANYA Kolom A s.d. F agar rumus Kolom G tidak tertimpa
+      var rowValuesAF = [
+        tglHariIni,
+        notarisCol,
+        p.jenis,
+        payload.skimKredit || "-",
+        payload.namaDebitur || "-",
+        p.agenda
+      ];
+      sheet.getRange(p.row, 1, 1, 6).setValues([rowValuesAF]);
+      sheet.getRange(p.row, 1).setNumberFormat("MM/dd/yyyy");
+
+      // Cek apakah Kolom G sudah memiliki rumus otomatis; jika kosong baru isi manual
+      var cellG = sheet.getRange(p.row, 7);
+      var formulaG = cellG.getFormula();
+      if (!formulaG) {
+        cellG.setValue(p.noSurat);
       }
+
+      SpreadsheetApp.flush();
+      var displayNoSurat = (cellG.getDisplayValue() || "").toString().trim();
+      var finalNoSurat = (displayNoSurat && displayNoSurat.indexOf("//") === -1) ? displayNoSurat : p.noSurat;
+
+      if (p.jenis === "SPPK") {
+        result.agendaSppk = p.agenda;
+        result.noSuratSppk = finalNoSurat;
+      } else if (p.jenis === "SRTO") {
+        result.agendaSrto = p.agenda;
+        result.noSuratSrto = finalNoSurat;
+      }
+
+      result.registeredItems.push({
+        jenis: p.jenis,
+        row: p.row,
+        agenda: p.agenda,
+        noSurat: finalNoSurat,
+        usedSheetFormula: !!formulaG
+      });
     }
 
-    var agendaSppk = lastAgendaNum + 1;
-    var agendaSrto = lastAgendaNum + 2;
-
-    var noSuratSppk = "065/" + agendaSppk + "/BTM/ALK/SPPK";
-    var noSuratSrto = "065/" + agendaSrto + "/BTM/ALK/SRTO";
-
-    var tglHariIni = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy");
-
-    var rowSppk = [
-      tglHariIni,
-      "", 
-      "SPPK",
-      payload.skimKredit || "-",
-      payload.namaDebitur || "-",
-      agendaSppk,
-      noSuratSppk
-    ];
-
-    var rowSrto = [
-      tglHariIni,
-      payload.notarisTarget || "-",
-      "SRTO",
-      payload.skimKredit || "-",
-      payload.namaDebitur || "-",
-      agendaSrto,
-      noSuratSrto
-    ];
-
-    sheet.getRange(targetRow, 1, 2, 7).setValues([rowSppk, rowSrto]);
-
-    return {
-      success: true,
-      agendaSppk: agendaSppk,
-      agendaSrto: agendaSrto,
-      noSuratSppk: noSuratSppk,
-      noSuratSrto: noSuratSrto,
-      targetRow: targetRow
-    };
+    return result;
   } catch (err) {
     return { success: false, pesan: "Gagal Register Surat: " + err.toString() };
   } finally {
@@ -133,19 +286,52 @@ function processRegisterSuratSpkOrder(payload) {
 
 function generateOrderNotarisAndSppk(payload) {
   try {
-    var regResult = processRegisterSuratSpkOrder(payload);
-    if (!regResult.success) return regResult;
+    var opsi = normalizeOpsiDokumen(payload.opsiDokumen);
+    var autoRegister = (payload.autoRegister !== false && payload.autoRegister !== "false");
 
-    var docxSppkRes = buildDocxSppk(payload, regResult.noSuratSppk);
-    var docxSrtoRes = buildDocxSrto(payload, regResult.noSuratSrto);
+    var noSuratSppk = "DRAFT (NON-REGISTER)";
+    var noSuratSrto = "DRAFT (NON-REGISTER)";
+    var agendaSppk = null;
+    var agendaSrto = null;
+    var targetRow = null;
+    var registeredItems = [];
+
+    if (autoRegister) {
+      var regResult = processRegisterSuratSpkOrder(payload, opsi);
+      if (!regResult.success) return regResult;
+      noSuratSppk = regResult.noSuratSppk || noSuratSppk;
+      noSuratSrto = regResult.noSuratSrto || noSuratSrto;
+      agendaSppk = regResult.agendaSppk;
+      agendaSrto = regResult.agendaSrto;
+      targetRow = regResult.targetRow;
+      registeredItems = regResult.registeredItems || [];
+    }
+
+    var docxSppkRes = null;
+    var docxSrtoRes = null;
+
+    if (opsi === "BOTH" || opsi === "SPPK_ONLY") {
+      docxSppkRes = buildDocxSppk(payload, noSuratSppk, autoRegister);
+    }
+    if (opsi === "BOTH" || opsi === "SRTO_ONLY") {
+      docxSrtoRes = buildDocxSrto(payload, noSuratSrto, autoRegister);
+    }
+
+    var pesanSukses = autoRegister
+      ? "Registrasi otomatis & pembuatan dokumen Word (.docx) berhasil!"
+      : "Dokumen Word (.docx) draft berhasil dibuat tanpa mencatat register ke Sheets.";
 
     return {
       success: true,
-      pesan: "Registrasi & Pembuatan Dokumen Word Berhasil!",
-      noSuratSppk: regResult.noSuratSppk,
-      noSuratSrto: regResult.noSuratSrto,
-      agendaSppk: regResult.agendaSppk,
-      agendaSrto: regResult.agendaSrto,
+      pesan: pesanSukses,
+      opsiDokumen: opsi,
+      autoRegister: autoRegister,
+      targetRow: targetRow,
+      noSuratSppk: (opsi === "BOTH" || opsi === "SPPK_ONLY") ? noSuratSppk : "",
+      noSuratSrto: (opsi === "BOTH" || opsi === "SRTO_ONLY") ? noSuratSrto : "",
+      agendaSppk: agendaSppk,
+      agendaSrto: agendaSrto,
+      registeredItems: registeredItems,
       docxSppk: docxSppkRes,
       docxSrto: docxSrtoRes
     };
@@ -154,8 +340,9 @@ function generateOrderNotarisAndSppk(payload) {
   }
 }
 
-function buildDocxSppk(payload, noSuratSppk) {
-  var docName = "SPPK - " + (payload.namaDebitur || "Debitur");
+function buildDocxSppk(payload, noSuratSppk, isRegistered) {
+  var prefix = isRegistered ? "SPPK - " : "DRAFT SPPK - ";
+  var docName = prefix + (payload.namaDebitur || "Debitur");
   var tempDoc = DocumentApp.create(docName);
   var body = tempDoc.getBody();
 
@@ -199,12 +386,12 @@ function buildDocxSppk(payload, noSuratSppk) {
   body.appendParagraph("\nDetail Agunan / Jaminan & Order Perikatan HT:").setBold(true);
   if (payload.agunanList && payload.agunanList.length > 0) {
     payload.agunanList.forEach(function(ag, idx) {
-      var itemText = (idx + 1) + ". Sertipikat/NIB: " + (ag.noSertifikat || "-") + 
-                     ", a.n. " + (ag.atasNama || "-") + 
-                     ", Lokasi: " + (ag.lokasi || "-") + 
+      var itemText = (idx + 1) + ". Sertipikat/NIB: " + (ag.noSertifikat || "-") +
+                     ", a.n. " + (ag.atasNama || "-") +
+                     ", Lokasi: " + (ag.lokasi || "-") +
                      ", Luas: " + (ag.luas || "-") + " m2" +
-                     "\n   -> Perikatan HT: " + (ag.orderPerikatan || "-") + 
-                     " | Peringkat: " + (ag.peringkatHt || "I") + 
+                     "\n   -> Perikatan HT: " + (ag.orderPerikatan || "-") +
+                     " | Peringkat: " + (ag.peringkatHt || "I") +
                      " | Nilai HT: " + formatRupiahGs(ag.nilaiHt);
       body.appendParagraph(itemText);
     });
@@ -239,8 +426,9 @@ function buildDocxSppk(payload, noSuratSppk) {
   return { base64: base64Str, filename: docName + ".docx" };
 }
 
-function buildDocxSrto(payload, noSuratSrto) {
-  var docName = "Order Notaris - " + (payload.namaDebitur || "Debitur");
+function buildDocxSrto(payload, noSuratSrto, isRegistered) {
+  var prefix = isRegistered ? "Order Notaris - " : "DRAFT Order Notaris - ";
+  var docName = prefix + (payload.namaDebitur || "Debitur");
   var tempDoc = DocumentApp.create(docName);
   var body = tempDoc.getBody();
 
@@ -278,12 +466,12 @@ function buildDocxSrto(payload, noSuratSrto) {
   body.appendParagraph("\nObyek Agunan & Order Perikatan HT:").setBold(true);
   if (payload.agunanList && payload.agunanList.length > 0) {
     payload.agunanList.forEach(function(ag, idx) {
-      var itemText = (idx + 1) + ". Sertipikat/NIB: " + (ag.noSertifikat || "-") + 
-                     ", a.n. " + (ag.atasNama || "-") + 
-                     ", Lokasi: " + (ag.lokasi || "-") + 
+      var itemText = (idx + 1) + ". Sertipikat/NIB: " + (ag.noSertifikat || "-") +
+                     ", a.n. " + (ag.atasNama || "-") +
+                     ", Lokasi: " + (ag.lokasi || "-") +
                      ", Luas: " + (ag.luas || "-") + " m2" +
-                     "\n   -> Perikatan HT: " + (ag.orderPerikatan || "-") + 
-                     " | Peringkat: " + (ag.peringkatHt || "I") + 
+                     "\n   -> Perikatan HT: " + (ag.orderPerikatan || "-") +
+                     " | Peringkat: " + (ag.peringkatHt || "I") +
                      " | Nilai HT: " + formatRupiahGs(ag.nilaiHt);
       body.appendParagraph(itemText);
     });
